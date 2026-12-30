@@ -9,13 +9,25 @@ public sealed record SaveFormat(string Name, MagickFormat Format, string Extensi
     public override string ToString() => Name;
 }
 
+/// <summary>A format the app can show, with all its file extensions.</summary>
+public sealed record ImageFileType(string Name, params string[] Extensions);
+
 public static class ImageFormats
 {
-    private static readonly HashSet<string> Viewable = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".tif", ".tiff", ".webp",
-        ".heic", ".heif", ".avif", ".bmp", ".gif", ".ico"
-    };
+    public static readonly ImageFileType[] FileTypes =
+    [
+        new("JPG", ".jpg", ".jpeg", ".jpe", ".jfif"),
+        new("PNG", ".png"),
+        new("TIFF", ".tif", ".tiff"),
+        new("WebP", ".webp"),
+        new("HEIC", ".heic", ".heif"),
+        new("AVIF", ".avif"),
+        new("BMP", ".bmp"),
+        new("GIF", ".gif"),
+        new("ICO", ".ico")
+    ];
+
+    private static readonly HashSet<string> Viewable = new(FileTypes.SelectMany(t => t.Extensions), StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> MultiFrame = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -26,6 +26,9 @@ public partial class MainWindow
 
     private static AppSettings Settings => App.Settings;
 
+    /// <summary>The file types Windows opens in this app; the tests replace it.</summary>
+    internal FileAssociations Associations { get; set; } = new();
+
     public MainWindow()
     {
         InitializeComponent();
@@ -76,6 +79,7 @@ public partial class MainWindow
         yield return new("deleteForever", "Delete Permanently", null, () => Run(() => DeleteAsync(true)), HasFile, new Shortcut(Key.Delete, shift));
         yield return new("openExternal", "Open in Default App", "external", OpenExternal, HasFile);
         yield return new("reveal", "Show in Explorer", null, () => FileOperations.ShowInExplorer(_path!), HasFile, new Shortcut(Key.E, ctrl));
+        yield return new("formats", "Default Image Formats…", null, () => new FormatsDialog(this, Associations).ShowDialog(), null);
         yield return new("exit", "Exit", null, Close, null);
 
         // Edit
@@ -130,7 +134,7 @@ public partial class MainWindow
 
     private static readonly (string Title, string[] Ids)[] MenuLayout =
     [
-        ("File", ["open", "-", "save", "saveAs", "-", "rename", "moveTo", "copyTo", "delete", "deleteForever", "-", "openExternal", "reveal", "-", "exit"]),
+        ("File", ["open", "-", "save", "saveAs", "-", "rename", "moveTo", "copyTo", "delete", "deleteForever", "-", "openExternal", "reveal", "-", "formats", "-", "exit"]),
         ("Edit", ["undo", "redo", "-", "copy", "copyPath", "paste"]),
         ("Image", ["rotateLeft", "rotateRight", "rotateAngle", "-", "flipH", "flipV", "-", "resize", "toolCrop"]),
         ("Draw", ["toolSelect", "toolRectangle", "toolEllipse", "toolLine", "toolArrow", "toolPen", "toolMarker", "toolText", "-", "layer", "merge", "clearLayer"]),

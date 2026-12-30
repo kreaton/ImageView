@@ -1,3 +1,4 @@
+using KreatonView.Core;
 using Velopack;
 
 namespace KreatonView;
@@ -12,6 +13,8 @@ internal static class Program
         // and may exit the process. Don't swallow exceptions here.
         // It installs an update that was downloaded earlier, but not while another copy is open: that would close it.
         VelopackApp.Build()
+            .OnAfterUpdateFastCallback(_ => FileAssociations.TryRun(a => a.Refresh()))
+            .OnBeforeUninstallFastCallback(_ => FileAssociations.TryRun(a => a.Apply([])))
             .SetAutoApplyOnStartup(!Updater.IsAnotherCopyRunning())
             .Run();
 

@@ -36,6 +36,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 - Image info from EXIF, with a link to the place on a map
 - Copy a picture, or paste one from the clipboard as a new image
 - Dark and light theme, full screen
+- Make it the default app for the image formats you pick
 
 | | Formats |
 |---|---|
@@ -68,7 +69,8 @@ The mouse wheel zooms, dragging pans, and a double-click switches between fit an
 
 ## Good to know
 
-- The app takes a file or folder as its argument, so it works with **Open with** in Explorer. It doesn't change which program opens your pictures.
+- The app takes a file or folder as its argument, so it works with **Open with** in Explorer.
+- It doesn't change which program opens your pictures unless you ask it to. **File > Default Image Formats…** lists the formats, with the app that opens each one now. Tick the ones you want and click Apply. If another app already opens a format, Windows wants you to confirm: its Settings page opens, where you click each file type and choose KreatonView. Unticking a format takes KreatonView off the list again, and Windows then asks which app to use.
 - Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data or a description, and formats that cannot be written. It also asks first when another program has changed the file since you opened it.
 - EXIF, IPTC and XMP are kept when saving JPG, PNG and WebP. TIFF, BMP and GIF are saved without them.
 - Settings are in `%AppData%\KreatonView\settings.json`.
@@ -98,7 +100,7 @@ The app is built with WPF on .NET 10. Installs and updates use Velopack.
 | `KreatonView/Dialogs`, `Themes` | Windows and the dark and light styles |
 | `KreatonView/MainWindow.xaml.cs` | All actions, with their shortcuts, are defined once in `CreateActions` |
 | `KreatonView/BuildInfo`, `Updater`, `Program` | Version stamping, background updates and Velopack's start-up hook |
-| `KreatonView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes and updating in the real window |
+| `KreatonView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes, the default formats and updating in the real window |
 
 ### Build and run
 

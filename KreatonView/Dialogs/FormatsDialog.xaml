@@ -1,0 +1,17 @@
+<Window x:Class="KreatonView.Dialogs.FormatsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Default Image Formats" Style="{StaticResource DialogWindow}" WindowStartupLocation="CenterOwner">
+    <StackPanel Width="440">
+        <TextBlock Text="Open these formats in KreatonView:" Margin="0,0,0,8" />
+        <!-- One row per format, made in the code: a check box, and the app that opens it now -->
+        <StackPanel x:Name="Rows" />
+        <Button x:Name="All" Style="{StaticResource LinkButton}" Content="Select all" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnAll" />
+        <TextBlock Margin="0,14,0,0" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource Muted}"
+                   Text="Windows asks you to confirm when another app already opens a format. Apply then opens Windows Settings: click each file type there and choose KreatonView." />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="Apply" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="OnApply" />
+            <Button Content="Close" IsCancel="True" Margin="10,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>
