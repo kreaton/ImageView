@@ -419,6 +419,8 @@ public partial class MainWindow
 
     // ---- Clipboard ------------------------------------------------------------------------------------
 
+    public SystemClipboard SystemClipboard { get; set; } = new();
+
     private void CopyImage()
     {
         CommitTextEdit();
@@ -437,9 +439,9 @@ public partial class MainWindow
         Notify("Copied: " + Shorten(text));
     }
 
-    private static void SetClipboard(DataObject data)
+    private void SetClipboard(DataObject data)
     {
-        try { Clipboard.SetDataObject(data, true); }
+        try { SystemClipboard.Set(data); }
         catch (COMException) { throw new IOException("The clipboard is in use by another app. Try again."); }
     }
 
@@ -473,16 +475,16 @@ public partial class MainWindow
         View.Focus();
     }
 
-    private static (BitmapSource? Image, StringCollection? Files) ReadClipboard()
+    private (BitmapSource? Image, StringCollection? Files) ReadClipboard()
     {
-        if (Clipboard.ContainsFileDropList()) return (null, Clipboard.GetFileDropList());
-        if (Clipboard.GetData("PNG") is MemoryStream png)
+        if (SystemClipboard.HasFiles) return (null, SystemClipboard.Files);
+        if (SystemClipboard.Png is MemoryStream png)
         {
             try { return (ImageService.FromBytes(png.ToArray()), null); }
             catch (ImageMagick.MagickException) { /* fall back to the plain bitmap */ }
         }
 
         // The alpha channel of a plain clipboard bitmap is usually garbage.
-        return (Clipboard.GetImage() is { } bitmap ? ImageService.DropAlpha(bitmap) : null, null);
+        return (SystemClipboard.Image is { } bitmap ? ImageService.DropAlpha(bitmap) : null, null);
     }
 }

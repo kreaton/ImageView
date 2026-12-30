@@ -1,8 +1,10 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using KreatonView.Core;
@@ -52,7 +54,9 @@ public sealed class AppWindow : IDisposable
                 // The same start on every PC, whatever the user has chosen in the app
                 App.Settings.Maximized = false;
                 (App.Settings.Width, App.Settings.Height) = (1000, 700);
+                (App.Settings.ShowFiles, App.Settings.ShowInfo, App.Settings.DarkTheme) = (true, false, true);
                 Window = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+                KeepOutOfSight(new WindowInteropHelper(Window).EnsureHandle());
                 Window.Show();
                 ready.SetResult(Dispatcher.CurrentDispatcher);
             }
@@ -69,6 +73,24 @@ public sealed class AppWindow : IDisposable
         _dispatcher = ready.Task.WaitAsync(Patience).GetAwaiter().GetResult();
     }
 
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+
+    /// <summary>Full screen moves the window onto the real screen, so it must not be seen there or take the focus.</summary>
+    private static void KeepOutOfSight(IntPtr window)
+    {
+        const int cloak = 13, extendedStyle = -20, noActivate = 0x08000000;
+        var on = 1;
+        Marshal.ThrowExceptionForHR(DwmSetWindowAttribute(window, cloak, ref on, sizeof(int)));
+        SetWindowLongPtr(window, extendedStyle, GetWindowLongPtr(window, extendedStyle) | noActivate);
+    }
+
     public void Dispose() => _dispatcher.InvokeShutdown();
 
     public T Get<T>(Func<T> read) => _dispatcher.Invoke(read);
@@ -82,6 +104,7 @@ public sealed class AppWindow : IDisposable
     public string? CurrentPath => Get(() => (string?)Field("_path"));
     public Controls.ImageCanvas Canvas => (Controls.ImageCanvas)Field("View")!;
     public void SetBusy(bool busy) => Do(() => SetField("_busy", busy));
+    public T Part<T>(string name) => (T)Window.FindName(name);
     private FolderBrowser Folder => (FolderBrowser)Field("_folder")!;
     public string[] Files => Get(() => Folder.Items.Select(i => i.Name).ToArray());
 
@@ -91,6 +114,22 @@ public sealed class AppWindow : IDisposable
         var command = Get(() => ((Dictionary<string, AppAction>)Field("_actions")!)[action]);
         WaitFor(() => command.IsEnabled, $"“{command.Title}” to be available");
         _dispatcher.BeginInvoke(command.Run);
+    }
+
+    /// <summary>Runs a command that should end in the app's handler for unexpected errors, and returns that error.</summary>
+    public Exception Fails(string action)
+    {
+        Start(action);
+        for (var end = DateTime.UtcNow + Patience; DateTime.UtcNow < end; Thread.Sleep(15))
+            lock (_errors)
+                if (_errors.Count > 0)
+                {
+                    var error = _errors[0];
+                    _errors.Clear();
+                    return error;
+                }
+
+        throw new TimeoutException($"“{action}” did not fail.");
     }
 
     public void Open(string path)
@@ -175,6 +214,17 @@ public sealed class AppWindow : IDisposable
             App.Settings.TargetFolders.Clear();
             App.Settings.KeepMetadata = true;
             App.Settings.Quality = 90;
+            Window.SystemClipboard = new TestClipboard();
+
+            if ((bool)Field("_fullScreen")!) typeof(MainWindow).GetMethod("ToggleFullScreen", Members)!.Invoke(Window, null);
+            Window.WindowState = WindowState.Normal;
+            (App.Settings.ShowFiles, App.Settings.ShowInfo) = (true, false);
+            typeof(MainWindow).GetMethod("LayoutPanels", Members)!.Invoke(Window, null);
+            if (!App.Settings.DarkTheme)
+            {
+                App.Settings.DarkTheme = true;
+                App.ApplyTheme();
+            }
         });
         lock (_errors) _errors.Clear();
     }

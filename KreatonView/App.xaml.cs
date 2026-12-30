@@ -33,6 +33,6 @@ public partial class App
     public static void ApplyTheme() =>
         Current.Resources.MergedDictionaries[0] = new ResourceDictionary
         {
-            Source = new Uri($"Themes/{(Settings.DarkTheme ? "Dark" : "Light")}.xaml", UriKind.Relative)
+            Source = new Uri($"/KreatonView;component/Themes/{(Settings.DarkTheme ? "Dark" : "Light")}.xaml", UriKind.Relative)
         };
 }
