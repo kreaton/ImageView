@@ -1,19 +1,20 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using KreatonView.Drawing;
 
 namespace KreatonView.Controls;
 
-public enum CanvasTool { Select, Crop, Rectangle, Ellipse, Line, Arrow, Pen, Marker, Text }
+public enum CanvasTool { Select, Crop, Rectangle, Ellipse, Line, Arrow, Pen, Marker, Text, BlockArrow, Emoji }
 
 /// <summary>Shows the document and handles zooming, panning, cropping and drawing.</summary>
 public sealed class ImageCanvas : FrameworkElement
 {
-    private const double MinZoom = 0.01, MaxZoom = 40, HandleSize = 8;
+    private const double MinZoom = 0.01, MaxZoom = 40, HandleSize = 8, RotateDistance = 26;
 
-    private enum Drag { None, Pan, Move, Handle, Draw, CropMove, CropHandle }
+    private enum Drag { None, Pan, Move, Handle, Rotate, Draw, CropMove, CropHandle }
 
     private readonly DrawingVisual _back = new(), _image = new(), _layer = new(), _overlay = new();
     private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromMilliseconds(140) };
@@ -32,6 +33,8 @@ public sealed class ImageCanvas : FrameworkElement
     private Annotation? _active;
     private int _handle, _cropX, _cropY;
     private Rect _cropStart;
+    private Matrix _transformStart;
+    private int _rotateSide;
 
     public ImageCanvas()
     {
@@ -51,16 +54,22 @@ public sealed class ImageCanvas : FrameworkElement
     public event Action? CropChanged;
     public event Action? CropAccepted;
     public event Action<Annotation, bool>? EditText;
+    /// <summary>A click next to the text that is being typed.</summary>
+    public event Action? EditTextDone;
 
     public Color DrawColor { get; set; } = Colors.Red;
     public double DrawSize { get; set; } = 4;
     public double TextSize { get; set; } = 32;
-    public bool DrawFilled { get; set; }
+    public Color? DrawFill { get; set; }
+    public string DrawEmoji { get; set; } = Emoji.Common[0];
     public double? CropAspect { get; private set; }
 
     public Annotation? Selected { get; private set; }
     public Rect CropArea { get; private set; }
     public Annotation? Hidden { get; set; }
+
+    /// <summary>The part of this control that lies under the drawing options, where a handle could not be reached.</summary>
+    public Func<Rect>? Covered { get; set; }
 
     /// <summary>Keeps pen widths and text looking the same on a phone photo and on a small screenshot.</summary>
     public double Unit => _doc == null ? 1 : Math.Max(1, Math.Max(_doc.Width, _doc.Height) / 1000.0);
@@ -82,15 +91,17 @@ public sealed class ImageCanvas : FrameworkElement
             if (value != CanvasTool.Select) Select(null);
             if (value == CanvasTool.Crop && _doc != null) CropArea = new Rect(0, 0, _doc.Width, _doc.Height);
             if (value == CanvasTool.Crop) SetCropAspect(null);
-            Cursor = value switch
-            {
-                CanvasTool.Select or CanvasTool.Crop => Cursors.Arrow,
-                CanvasTool.Text => Cursors.IBeam,
-                _ => Cursors.Cross
-            };
+            Cursor = ToolCursor;
             DrawOverlay();
         }
     }
+
+    private Cursor ToolCursor => _tool switch
+    {
+        CanvasTool.Select or CanvasTool.Crop => Cursors.Arrow,
+        CanvasTool.Text => Cursors.IBeam,
+        _ => Cursors.Cross
+    };
 
     public void Show(EditorDocument? doc)
     {
@@ -262,9 +273,73 @@ public sealed class ImageCanvas : FrameworkElement
             }
 
             dc.DrawGeometry(null, new Pen(accent, 1) { DashStyle = new DashStyle([4, 3], 0) }, outline);
+            if (RotateHandle() is { } turn)
+            {
+                dc.DrawLine(new Pen(accent, 1), turn.Edge, turn.Handle);
+                dc.DrawEllipse(Brushes.White, new Pen(accent, 1.5), turn.Handle, HandleSize / 2 + 1, HandleSize / 2 + 1);
+            }
         }
 
         foreach (var h in Selected.Handles) DrawHandle(dc, m.Transform(h), accent);
+    }
+
+    /// <summary>
+    /// The round handle that turns the selected object, and the middle of the side it is attached to. It sits above
+    /// the object, or on another side if it would be out of sight there. Lines are turned by their ends instead.
+    /// </summary>
+    private (Point Edge, Point Handle)? RotateHandle()
+    {
+        if (Selected == null || Selected.IsLine) return null;
+        var m = Selected.Transform * ViewMatrix;
+        var b = Selected.LocalBounds;
+        var middle = new Point(b.X + b.Width / 2, b.Y + b.Height / 2);
+        Point[] sides = [new(middle.X, b.Top), new(middle.X, b.Bottom), new(b.Right, middle.Y), new(b.Left, middle.Y)];
+        Vector[] outward = [new(0, -1), new(0, 1), new(1, 0), new(-1, 0)];
+
+        (Point Edge, Point Handle) At(int side)
+        {
+            var direction = m.Transform(outward[side]);
+            if (direction.Length > 0) direction.Normalize();
+            var edge = m.Transform(sides[side]);
+            return (edge, edge + direction * RotateDistance);
+        }
+
+        if (_drag == Drag.Rotate) return At(_rotateSide); // does not jump while it is dragged
+        var room = new Rect(RenderSize);
+        var covered = Covered?.Invoke() ?? Rect.Empty;
+        for (_rotateSide = 0; _rotateSide < 4; _rotateSide++)
+        {
+            var place = At(_rotateSide);
+            if (room.Contains(place.Handle) && !covered.Contains(place.Handle)) return place;
+        }
+
+        _rotateSide = 0;
+        return At(0);
+    }
+
+    private Point SelectedCenter()
+    {
+        var b = Selected!.LocalBounds;
+        return Selected.Transform.Transform(new Point(b.X + b.Width / 2, b.Y + b.Height / 2));
+    }
+
+    private static double Angle(Vector v) => Math.Atan2(v.Y, v.X) * 180 / Math.PI;
+
+    /// <summary>Turns the selected object around its middle, with Shift to multiples of 15°.</summary>
+    private void Rotate(Point image, bool shift)
+    {
+        Selected!.Transform = _transformStart;
+        var center = SelectedCenter();
+        var angle = Angle(image - center) - Angle(ToImage(_dragStart) - center);
+        if (shift)
+        {
+            var now = Angle(_transformStart.Transform(new Vector(1, 0)));
+            angle = Math.Round((now + angle) / 15) * 15 - now;
+        }
+
+        var turn = Matrix.Identity;
+        turn.RotateAt(angle, center.X, center.Y);
+        Selected.Append(turn);
     }
 
     private static void DrawHandle(DrawingContext dc, Point p, Brush accent) =>
@@ -306,6 +381,27 @@ public sealed class ImageCanvas : FrameworkElement
         var before = _doc.Capture();
         _doc.Layer.Remove(Selected);
         _doc.Commit(before);
+    }
+
+    /// <summary>Puts a picture on the layer, in the middle of what is visible, and selects it. Too large a picture is made to fit.</summary>
+    public void AddPicture(ImageSource picture)
+    {
+        if (_doc == null) return;
+        var visible = new Rect(ToImage(new Point(0, 0)), ToImage(new Point(ActualWidth, ActualHeight)));
+        visible.Intersect(new Rect(0, 0, _doc.Width, _doc.Height));
+        if (visible.IsEmpty || visible.Width < 1 || visible.Height < 1) visible = new Rect(0, 0, _doc.Width, _doc.Height);
+        double w = picture is BitmapSource b ? b.PixelWidth : picture.Width, h = picture is BitmapSource c ? c.PixelHeight : picture.Height;
+        var scale = Math.Min(1, Math.Min(visible.Width * 0.8 / w, visible.Height * 0.8 / h));
+        (w, h) = (w * scale, h * scale);
+        // Whole pixels, so that a picture at its own size stays sharp
+        var corner = new Point(Math.Round(visible.X + (visible.Width - w) / 2), Math.Round(visible.Y + (visible.Height - h) / 2));
+
+        var before = _doc.Capture();
+        var shape = new Annotation { Kind = ShapeKind.Picture, A = corner, B = corner + new Vector(w, h), Picture = picture };
+        _doc.Layer.Add(shape);
+        _doc.LayerVisible = true;
+        _doc.Commit(before);
+        Select(shape);
     }
 
     public void NudgeSelected(double dx, double dy)
@@ -427,11 +523,19 @@ public sealed class ImageCanvas : FrameworkElement
         }
 
         if (button != MouseButton.Left) return false;
+        if (Hidden != null)
+        {
+            EditTextDone?.Invoke();
+            return true;
+        }
+
         _dragStart = view;
         _lastImagePoint = p;
         _moved = false;
 
         if (_tool == CanvasTool.Crop) CropDown(view, p, clicks);
+        else if (GrabHandle(view)) { }
+        else if (_tool != CanvasTool.Select && IsOnSelected(p)) Begin(Drag.Move);
         else if (_tool == CanvasTool.Select) SelectDown(view, p, clicks);
         else if (_tool == CanvasTool.Text)
         {
@@ -446,10 +550,12 @@ public sealed class ImageCanvas : FrameworkElement
         else
         {
             if (!_doc.LayerVisible) _doc.LayerVisible = true;
-            var kind = Enum.Parse<ShapeKind>(_tool.ToString());
+            Select(null);
+            var emoji = _tool == CanvasTool.Emoji;
+            var kind = emoji ? ShapeKind.Picture : Enum.Parse<ShapeKind>(_tool.ToString());
             _active = new Annotation
             {
-                Kind = kind, A = p, B = p, Points = [p], Color = DrawColor, Filled = DrawFilled,
+                Kind = kind, A = p, B = p, Points = [p], Color = DrawColor, Fill = DrawFill, Picture = emoji ? Emoji.Picture(DrawEmoji) : null,
                 Thickness = DrawSize * Unit * (kind == ShapeKind.Marker ? 5 : 1)
             };
             Begin(Drag.Draw);
@@ -458,21 +564,31 @@ public sealed class ImageCanvas : FrameworkElement
         return true;
     }
 
+    private bool IsOnSelected(Point p) => Selected != null && _doc!.LayerVisible && Selected.HitTest(p, 4 / Scale);
+
+    /// <summary>The handle of the selected object at a point: its number, -1 for the round one, or null.</summary>
+    private int? HandleAt(Point view)
+    {
+        if (Selected == null || !_doc!.LayerVisible) return null;
+        var m = Selected.Transform * ViewMatrix;
+        var handles = Selected.Handles;
+        for (var i = 0; i < handles.Length; i++)
+            if ((m.Transform(handles[i]) - view).Length <= HandleSize)
+                return i;
+        return RotateHandle() is { } turn && (turn.Handle - view).Length <= HandleSize + 2 ? -1 : null;
+    }
+
+    private bool GrabHandle(Point view)
+    {
+        if (HandleAt(view) is not { } handle) return false;
+        _handle = handle;
+        _transformStart = Selected!.Transform;
+        Begin(handle < 0 ? Drag.Rotate : Drag.Handle);
+        return true;
+    }
+
     private void SelectDown(Point view, Point p, int clicks)
     {
-        if (Selected != null && _doc!.LayerVisible)
-        {
-            var m = Selected.Transform * ViewMatrix;
-            var handles = Selected.Handles;
-            for (var i = 0; i < handles.Length; i++)
-            {
-                if ((m.Transform(handles[i]) - view).Length > HandleSize) continue;
-                _handle = i;
-                Begin(Drag.Handle);
-                return;
-            }
-        }
-
         var hit = HitLayer(p);
         Select(hit);
         if (hit != null)
@@ -525,7 +641,7 @@ public sealed class ImageCanvas : FrameworkElement
     private void Begin(Drag drag)
     {
         _drag = drag;
-        _before = drag is Drag.Move or Drag.Handle or Drag.Draw ? _doc!.Capture() : null;
+        _before = drag is Drag.Move or Drag.Handle or Drag.Rotate or Drag.Draw ? _doc!.Capture() : null;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -564,9 +680,13 @@ public sealed class ImageCanvas : FrameworkElement
                 Selected!.MoveHandle(_handle, Selected.ToLocal(p));
                 Redraw();
                 break;
+            case Drag.Rotate:
+                Rotate(p, shift);
+                Redraw();
+                break;
             case Drag.Draw:
                 if (_active!.Kind is ShapeKind.Pen or ShapeKind.Marker) _active.Points.Add(p);
-                _active.B = shift ? Constrain(_active.A, p, _active.IsLine) : p;
+                _active.B = shift || _active.Kind == ShapeKind.Picture ? Constrain(_active.A, p, _active.IsLine) : p;
                 DrawLayer();
                 break;
             case Drag.CropHandle:
@@ -625,14 +745,32 @@ public sealed class ImageCanvas : FrameworkElement
         EndDrag();
         if (_doc == null) return;
 
-        if (drag == Drag.Draw && shape != null && (_moved || shape.Kind is ShapeKind.Pen or ShapeKind.Marker))
+        if (drag == Drag.Draw && shape != null && (_moved || shape.Kind is ShapeKind.Pen or ShapeKind.Marker or ShapeKind.Picture))
         {
+            if (shape.Kind == ShapeKind.Picture)
+            {
+                // A click places the emoji around the mouse. A drag can go in any direction.
+                var half = new Vector(32, 32) * Unit;
+                var box = _moved && shape.A != shape.B ? new Rect(shape.A, shape.B) : new Rect(shape.A - half, shape.A + half);
+                (shape.A, shape.B) = (box.TopLeft, box.BottomRight);
+            }
+
             _doc.Layer.Add(shape);
             _doc.Commit(before!);
+            // Ready to be moved, resized or turned. Strokes are not, because often more of them follow.
+            if (shape.Kind is not (ShapeKind.Pen or ShapeKind.Marker)) Select(shape);
         }
-        else if (drag is Drag.Move or Drag.Handle && _moved)
+        else if (drag == Drag.Draw && shape != null)
+        {
+            Select(HitLayer(shape.A)); // a click without a drag
+        }
+        else if (drag is Drag.Move or Drag.Handle or Drag.Rotate && _moved)
         {
             _doc.Commit(before!);
+        }
+        else if (drag == Drag.Move && _tool == CanvasTool.Text && Selected is { Kind: ShapeKind.Text } text)
+        {
+            EditText?.Invoke(text, false);
         }
         else if (drag == Drag.CropHandle && (CropArea.Width < 1 || CropArea.Height < 1))
         {
@@ -640,7 +778,7 @@ public sealed class ImageCanvas : FrameworkElement
             SetCropAspect(CropAspect);
         }
 
-        DrawLayer();
+        Redraw();
     }
 
     private void EndDrag()
@@ -649,7 +787,7 @@ public sealed class ImageCanvas : FrameworkElement
         _active = null;
         _before = null;
         if (IsMouseCaptured) ReleaseMouseCapture();
-        if (_tool == CanvasTool.Select) Cursor = Cursors.Arrow;
+        Cursor = ToolCursor;
     }
 
     private Annotation? HitLayer(Point p)
@@ -658,6 +796,10 @@ public sealed class ImageCanvas : FrameworkElement
         var tolerance = 4 / Scale;
         for (var i = _doc.Layer.Count - 1; i >= 0; i--)
             if (_doc.Layer[i].HitTest(p, tolerance))
+                return _doc.Layer[i];
+        // Nothing drawn here, but perhaps the inside of a shape without a fill
+        for (var i = _doc.Layer.Count - 1; i >= 0; i--)
+            if (_doc.Layer[i].Surrounds(p))
                 return _doc.Layer[i];
         return null;
     }
@@ -676,19 +818,10 @@ public sealed class ImageCanvas : FrameworkElement
             var whole = CropArea.Width >= _doc!.Width - 0.5 && CropArea.Height >= _doc.Height - 0.5;
             Cursor = CropArea.Contains(p) && !whole ? Cursors.SizeAll : Cursors.Cross;
         }
-        else if (_tool == CanvasTool.Select)
+        else
         {
-            if (Selected != null && _doc!.LayerVisible)
-            {
-                var m = Selected.Transform * ViewMatrix;
-                if (Selected.Handles.Any(h => (m.Transform(h) - view).Length <= HandleSize))
-                {
-                    Cursor = Cursors.Hand;
-                    return;
-                }
-            }
-
-            Cursor = HitLayer(p) != null ? Cursors.SizeAll : Cursors.Arrow;
+            var movable = _tool == CanvasTool.Select ? HitLayer(p) != null : IsOnSelected(p);
+            Cursor = HandleAt(view) != null ? Cursors.Hand : movable ? Cursors.SizeAll : ToolCursor;
         }
     }
 }

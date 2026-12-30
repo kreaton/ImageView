@@ -14,7 +14,7 @@ public class DrawingTests
     internal static Annotation Shape(ShapeKind kind, double x1, double y1, double x2, double y2, bool filled = false, double thickness = 4) => new()
     {
         Kind = kind, A = new Point(x1, y1), B = new Point(x2, y2), Points = [new Point(x1, y1), new Point((x1 + x2) / 2, (y1 + y2) / 2), new Point(x2, y2)],
-        Color = Colors.Red, Thickness = thickness, Filled = filled, Text = "Text", FontSize = 30
+        Color = Colors.Red, Thickness = thickness, Fill = filled ? Colors.Red : null, Text = "Text", FontSize = 30
     };
 
     private static EditorDocument Draw(params Annotation[] shapes)
@@ -160,5 +160,84 @@ public class DrawingTests
                 if (aspect is { } ratio && r.Height > 1e-6) Assert.True(Math.Abs(r.Width / r.Height - ratio) < 1e-6, where);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(ShapeKind.Rectangle)]
+    [InlineData(ShapeKind.Ellipse)]
+    [InlineData(ShapeKind.BlockArrow)]
+    public void The_border_and_the_fill_have_their_own_colours(ShapeKind kind)
+    {
+        var shape = Shape(kind, 10, 50, 90, 50, thickness: 6);
+        if (kind != ShapeKind.BlockArrow) (shape.A, shape.B) = (new Point(10, 20), new Point(90, 80));
+        shape.Fill = Colors.Blue;
+        var picture = Draw(shape).Flatten();
+        Assert.Equal(0xFF0000FF, Pictures.Pixel(picture, 50, 50));
+        Assert.Equal(Red, Pictures.Pixel(picture, 10, 50));
+        Assert.Equal(White, Pictures.Pixel(picture, 3, 3));
+        Assert.Equal(Colors.Blue, shape.Clone().Fill); // undo keeps it
+    }
+
+    [Fact]
+    public void The_side_handle_of_a_block_arrow_changes_only_how_wide_it_is()
+    {
+        var arrow = Shape(ShapeKind.BlockArrow, 10, 50, 90, 50);
+        Assert.Equal(16, Math.Abs(arrow.Handles[2].Y - 50), 0.01); // follows the length until it is dragged
+        arrow.MoveHandle(2, new Point(60, 20));
+        Assert.Equal(30, Math.Abs(arrow.Handles[2].Y - 50), 0.01);
+        Assert.Equal((new Point(10, 50), new Point(90, 50)), (arrow.A, arrow.B));
+        arrow.MoveHandle(1, new Point(70, 50));
+        Assert.Equal(30, Math.Abs(arrow.Clone().Handles[2].Y - 50), 0.01);
+        Shape(ShapeKind.BlockArrow, 10, 10, 10, 10).HitTest(new Point(1, 1), 1); // no length, no trouble
+    }
+
+    private static Annotation Picture(ImageSource picture, double x, double y, double width, double height) =>
+        new() { Kind = ShapeKind.Picture, Picture = picture, A = new Point(x, y), B = new Point(x + width, y + height) };
+
+    [Fact]
+    public void A_picture_at_its_own_size_keeps_every_pixel()
+    {
+        var pasted = Pictures.Unique(30, 20);
+        var result = Draw(Picture(pasted, 10, 15, 30, 20)).Flatten();
+        Assert.Equal(Pictures.Pixels(pasted), Pictures.Pixels(ImageService.Crop(result, new Int32Rect(10, 15, 30, 20))));
+        Assert.Equal(White, Pictures.Pixel(result, 9, 15));
+        Assert.Equal(White, Pictures.Pixel(result, 40, 34));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(1, 100, 0)]
+    [InlineData(2, 100, 60)]
+    [InlineData(3, 0, 60)]
+    [InlineData(0, 500, 500)] // past the opposite corner
+    public void Resizing_a_picture_keeps_its_proportions_and_the_opposite_corner(int handle, double x, double y)
+    {
+        var picture = Picture(Pictures.Plain(40, 20), 30, 20, 40, 20);
+        var opposite = picture.Handles[(handle + 2) % 4];
+        picture.MoveHandle(handle, new Point(x, y));
+        Assert.Equal(2, (picture.B.X - picture.A.X) / (picture.B.Y - picture.A.Y), 1e-6);
+        Assert.True(picture.B.X > picture.A.X);
+        Assert.True((opposite - picture.Handles[(handle + 2) % 4]).Length < 1e-6);
+    }
+
+    [Fact]
+    public void Every_emoji_is_drawn_and_no_two_are_the_same()
+    {
+        var seen = new HashSet<string>();
+        foreach (var emoji in Emoji.Common)
+        {
+            Assert.Equal(Emoji.Picture(emoji).Width, Emoji.Picture(emoji).Height, 0.001); // drawn in a square, so not stretched
+            var pixels = Pictures.Pixels(Draw(Picture(Emoji.Picture(emoji), 10, 10, 80, 80)).Flatten());
+            Assert.True(pixels.Count(p => p != White) > 300, $"{emoji} is empty");
+            Assert.True(seen.Add(string.Join(',', pixels)), $"{emoji} looks like another one");
+        }
+    }
+
+    [Fact]
+    public void Emoji_have_colours()
+    {
+        if (!System.IO.File.Exists(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguiemj.ttf"))) return;
+        var pixels = Pictures.Pixels(Draw(Picture(Emoji.Picture("❤"), 10, 10, 80, 80)).Flatten());
+        Assert.Contains(pixels, p => (p >> 16 & 0xFF) > 180 && (p >> 8 & 0xFF) < 100);
     }
 }

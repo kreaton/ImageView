@@ -9,17 +9,21 @@ public sealed class Icon : FrameworkElement
 {
     private static readonly Dictionary<string, string> Data = new()
     {
-        ["menu"] = "M2.5 4.5H13.5 M2.5 8H13.5 M2.5 11.5H13.5",
         ["folder"] = "M1.5 4.5 Q1.5 3 3 3 H5.8 L7.6 5 H13 Q14.5 5 14.5 6.5 V11.5 Q14.5 13 13 13 H3 Q1.5 13 1.5 11.5 Z",
         ["image"] = "M4 2.5H12Q13.5 2.5 13.5 4V12Q13.5 13.5 12 13.5H4Q2.5 13.5 2.5 12V4Q2.5 2.5 4 2.5Z M2.5 11.5L6 8L9 11L11 9L13.5 11.5 M10.5 4.7A0.9 0.9 0 1 1 10.49 4.7Z",
         ["file"] = "M4 1.5H9L12.5 5V13Q12.5 14.5 11 14.5H5Q3.5 14.5 3.5 13V2Q3.5 1.5 4 1.5Z M9 1.5V5H12.5",
         ["info"] = "M8 1.8A6.2 6.2 0 1 1 7.99 1.8Z M8 7.3V11.3 M8 4.9V5",
+        // A bold i: the outlines are so narrow that the stroke fills them
+        ["exif"] = "M6 6.7H8.6V13H7.4V6.7 M5.8 13H10.2 M8 2.9A0.6 0.6 0 1 1 7.99 2.9Z",
         ["select"] = "M3.5 2.5L13 7L8.7 8.7L7 13Z",
         ["crop"] = "M4.5 1.5V11.5H14.5 M1.5 4.5H11.5V14.5",
         ["rect"] = "M2.5 3.5H13.5V12.5H2.5Z",
         ["ellipse"] = "M2 8A6 4.8 0 1 1 14 8A6 4.8 0 1 1 2 8Z",
         ["line"] = "M3 13L13 3",
         ["arrow"] = "M3 13L13 3 M7 3H13V9",
+        ["blockArrow"] = "M1.8 6H8V3L14.2 8L8 13V10H1.8Z",
+        ["emoji"] = "M8 1.8A6.2 6.2 0 1 1 7.99 1.8Z M5 9.3Q8 12.6 11 9.3 M5.8 6V6.6 M10.2 6V6.6",
+        ["none"] = "M8 1.8A6.2 6.2 0 1 1 7.99 1.8Z M3.6 12.4L12.4 3.6",
         ["pen"] = "M2.5 13.5L3.3 10.5L10.8 3L13 5.2L5.5 12.7Z M9.3 4.5L11.5 6.7",
         ["marker"] = "M5.2 8.5L10.5 2.5L13.5 5.2L8.2 11.2Z M5.2 8.5L4 12.3L8.2 11.2 M2.5 14.5H13.5",
         ["text"] = "M3.5 4.7V2.5H12.5V4.7 M8 2.5V13.5 M6 13.5H10",
@@ -49,8 +53,7 @@ public sealed class Icon : FrameworkElement
         ["merge"] = "M2.5 12.5H13.5 M8 2.5V9.5 M5 6.7L8 9.7L11 6.7",
         ["check"] = "M3 8.5L6.5 12L13 4.5",
         ["external"] = "M9.5 2.5H13.5V6.5 M13.5 2.5L7.5 8.5 M6.5 3.5H3.5Q2.5 3.5 2.5 4.5V12.5Q2.5 13.5 3.5 13.5H11.5Q12.5 13.5 12.5 12.5V9.5",
-        ["paste"] = "M5.5 3.5H4Q3 3.5 3 4.5V13.5Q3 14.5 4 14.5H12Q13 14.5 13 13.5V4.5Q13 3.5 12 3.5H10.5 M5.5 2H10.5V5H5.5Z",
-        ["fill"] = "M2.5 3.5H13.5V12.5H2.5Z M2.5 9L8 3.5 M2.5 12.5L11.5 3.5 M6 12.5L13.5 5 M10 12.5L13.5 9"
+        ["paste"] = "M5.5 3.5H4Q3 3.5 3 4.5V13.5Q3 14.5 4 14.5H12Q13 14.5 13 13.5V4.5Q13 3.5 12 3.5H10.5 M5.5 2H10.5V5H5.5Z"
     };
 
     private static readonly Dictionary<string, Geometry> Parsed = [];

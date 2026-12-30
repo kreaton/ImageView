@@ -34,6 +34,7 @@ public partial class MainWindow
         InitializeComponent();
         _actions = CreateActions().ToDictionary(a => a.Id);
         BindButtons(this);
+        BuildMainMenu();
         BuildDrawBar();
         BuildCropBar();
         RestoreLayout();
@@ -43,6 +44,8 @@ public partial class MainWindow
         View.CropChanged += () => CropText.Text = $"{View.CropPixels.Width} × {View.CropPixels.Height}";
         View.CropAccepted += ApplyCrop;
         View.EditText += BeginTextEdit;
+        View.EditTextDone += CommitTextEdit;
+        View.Covered = () => DrawBar.IsVisible ? DrawBar.TransformToVisual(View).TransformBounds(new Rect(DrawBar.RenderSize)) : Rect.Empty;
         _folder.ChangedOnDisk += OnFolderChangedOnDisk;
 
         PreviewKeyDown += OnShortcut;
@@ -53,6 +56,7 @@ public partial class MainWindow
             e.Handled = true;
         };
         StateChanged += (_, _) => UpdateFrame();
+        SizeChanged += (_, _) => TurnButtons.Visibility = ActualWidth < 940 ? Visibility.Collapsed : Visibility.Visible;
         UpdateUi();
     }
 
@@ -89,6 +93,8 @@ public partial class MainWindow
         yield return new("copyPath", "Copy File Path", null, () => CopyText(_path!), HasFile, new Shortcut(Key.C, ctrl | shift));
         yield return new("paste", "Paste as New Image", "paste", () => Run(PasteAsync), () => !_busy, new Shortcut(Key.V, ctrl));
 
+        yield return new("pasteInto", "Paste into This Picture", "image", () => Run(PasteIntoAsync), HasDoc, new Shortcut(Key.V, ctrl | shift));
+
         // Image
         yield return new("rotateLeft", "Rotate Left", "rotateLeft", () => QuarterTurn(false), HasDoc, new Shortcut(Key.L));
         yield return new("rotateRight", "Rotate Right", "rotateRight", () => QuarterTurn(true), HasDoc, new Shortcut(Key.R));
@@ -111,7 +117,7 @@ public partial class MainWindow
         yield return new("zoomActual", "Actual Size", null, () => View.SetZoom(1), HasDoc, new Shortcut(Key.D1), new Shortcut(Key.D1, ctrl));
         yield return new("fullScreen", "Full Screen", null, ToggleFullScreen, null, new Shortcut(Key.F11), new Shortcut(Key.Return));
         yield return new("files", "Files", "folder", () => TogglePanel(true), null, new Shortcut(Key.D1, alt));
-        yield return new("info", "Image Info (EXIF)", "info", () => TogglePanel(false), null, new Shortcut(Key.I), new Shortcut(Key.E));
+        yield return new("info", "Image Info (EXIF)", "exif", () => TogglePanel(false), null, new Shortcut(Key.I), new Shortcut(Key.E));
         yield return new("theme", "Switch Theme", "theme", SwitchTheme, null);
         yield return new("shortcuts", "Keyboard Shortcuts", null, () => new ShortcutsDialog(this, _actions.Values).ShowDialog(), null, new Shortcut(Key.F1));
         yield return new("about", "About KreatonView", "info", () => new AboutDialog(this).ShowDialog(), null);
@@ -123,9 +129,11 @@ public partial class MainWindow
         yield return Tool(CanvasTool.Ellipse, "Ellipse", "ellipse", Key.O);
         yield return Tool(CanvasTool.Line, "Line", "line", Key.N);
         yield return Tool(CanvasTool.Arrow, "Arrow", "arrow", Key.A);
+        yield return new("toolBlockArrow", "Block Arrow", "blockArrow", () => SetTool(CanvasTool.BlockArrow), HasDoc, new Shortcut(Key.A, shift));
         yield return Tool(CanvasTool.Pen, "Pen", "pen", Key.P);
         yield return Tool(CanvasTool.Marker, "Highlighter", "marker", Key.M);
         yield return Tool(CanvasTool.Text, "Text", "text", Key.T);
+        yield return Tool(CanvasTool.Emoji, "Emoji", "emoji", Key.J);
         yield return new("layer", "Show Drawing Layer", "layer", () => _doc!.LayerVisible = !_doc.LayerVisible, HasDoc, new Shortcut(Key.L, ctrl));
         yield return new("merge", "Merge Layer into Image", "merge", () => _doc!.MergeLayer(), HasLayer, new Shortcut(Key.M, ctrl));
         yield return new("clearLayer", "Clear Drawing Layer", null, () => _doc!.ClearLayer(), HasLayer);
@@ -134,12 +142,12 @@ public partial class MainWindow
 
     private static readonly (string Title, string[] Ids)[] MenuLayout =
     [
-        ("File", ["open", "-", "save", "saveAs", "-", "rename", "moveTo", "copyTo", "delete", "deleteForever", "-", "openExternal", "reveal", "-", "formats", "-", "exit"]),
-        ("Edit", ["undo", "redo", "-", "copy", "copyPath", "paste"]),
-        ("Image", ["rotateLeft", "rotateRight", "rotateAngle", "-", "flipH", "flipV", "-", "resize", "toolCrop"]),
-        ("Draw", ["toolSelect", "toolRectangle", "toolEllipse", "toolLine", "toolArrow", "toolPen", "toolMarker", "toolText", "-", "layer", "merge", "clearLayer"]),
-        ("View", ["prev", "next", "first", "last", "-", "prevPage", "nextPage", "-", "zoomIn", "zoomOut", "zoomFit", "zoomActual", "fullScreen", "-", "files", "info", "theme", "refresh"]),
-        ("Help", ["shortcuts", "-", "about"])
+        ("_File", ["open", "-", "save", "saveAs", "-", "rename", "moveTo", "copyTo", "delete", "deleteForever", "-", "openExternal", "reveal", "-", "formats", "-", "exit"]),
+        ("_Edit", ["undo", "redo", "-", "copy", "copyPath", "paste", "pasteInto"]),
+        ("_Image", ["rotateLeft", "rotateRight", "rotateAngle", "-", "flipH", "flipV", "-", "resize", "toolCrop"]),
+        ("_Draw", ["toolSelect", "toolRectangle", "toolEllipse", "toolLine", "toolArrow", "toolBlockArrow", "toolPen", "toolMarker", "toolText", "toolEmoji", "-", "layer", "merge", "clearLayer"]),
+        ("_View", ["prev", "next", "first", "last", "-", "prevPage", "nextPage", "-", "zoomIn", "zoomOut", "zoomFit", "zoomActual", "fullScreen", "-", "files", "info", "theme", "refresh"]),
+        ("_Help", ["shortcuts", "-", "about"])
     ];
 
     /// <summary>Gives every button whose Tag names an action its icon, tooltip and click handler.</summary>
@@ -170,6 +178,7 @@ public partial class MainWindow
         var item = new MenuItem
         {
             Header = action.Title,
+            Tag = id,
             InputGestureText = action.Shortcuts.Length > 0 ? action.Shortcuts[0].ToString() : "",
             IsEnabled = action.IsEnabled
         };
@@ -181,6 +190,7 @@ public partial class MainWindow
     private void OnShortcut(object sender, KeyEventArgs e)
     {
         if (_textBox != null) return; // typing on the canvas
+        if (MainMenu.IsKeyboardFocusWithin) return; // the keys choose from the menu
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var modifiers = Keyboard.Modifiers;
 
@@ -349,7 +359,27 @@ public partial class MainWindow
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(MetaItem.Group)));
         InfoList.ItemsSource = view;
         MapLink.Visibility = _doc?.Source?.MapUrl != null ? Visibility.Visible : Visibility.Collapsed;
+
+        FileDateButton.Visibility = Visibility.Collapsed;
+        if (_path != null && _doc?.Source?.DateTaken is { } taken && new FileInfo(_path) is { Exists: true } target)
+        {
+            FileDateButton.Visibility = Visibility.Visible;
+            FileDateButton.IsEnabled = !FileOperations.HasDate(target, taken);
+            FileDateButton.ToolTip = FileDateButton.IsEnabled ? $"Changes Modified and Created to {taken:g}. This cannot be undone." : "The file already has this date";
+        }
     }
+
+    private void OnFileDateClick(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (_path == null || _doc?.Source?.DateTaken is not { } taken) return Task.CompletedTask;
+        var changedByOthers = _doc.IsChangedOnDisk(_path);
+        FileOperations.SetDate(_path, taken);
+        // The new date is no change to warn about when saving, but what another program did still is.
+        if (!changedByOthers) _doc.Stamp = FileStamp.Of(_path);
+        UpdateInfo();
+        Notify($"File date set to {taken:g}");
+        return Task.CompletedTask;
+    });
 
     private void OnMapClick(object sender, RoutedEventArgs e)
     {
@@ -417,17 +447,19 @@ public partial class MainWindow
         menu.IsOpen = true;
     }
 
-    private void OnMenuClick(object sender, RoutedEventArgs e)
+    private void BuildMainMenu()
     {
-        var menu = new ContextMenu();
         foreach (var (title, ids) in MenuLayout)
         {
             var group = new MenuItem { Header = title };
             foreach (var id in ids) group.Items.Add(id == "-" ? new Separator() : CreateMenuItem(id));
-            menu.Items.Add(group);
+            group.SubmenuOpened += (_, _) =>
+            {
+                CommitTextEdit();
+                foreach (var item in group.Items.OfType<MenuItem>()) item.IsEnabled = _actions[(string)item.Tag].IsEnabled;
+            };
+            MainMenu.Items.Add(group);
         }
-
-        OpenMenu(menu, MenuButton);
     }
 
     private void OnFolderClick(object sender, RoutedEventArgs e)

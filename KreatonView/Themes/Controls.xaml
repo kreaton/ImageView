@@ -131,6 +131,12 @@
         <Setter Property="Foreground" Value="White" />
     </Style>
 
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="#C94444" />
+        <Setter Property="BorderBrush" Value="#C94444" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
     <Style x:Key="LinkButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
@@ -382,7 +388,48 @@
         </Setter>
     </Style>
 
+    <Style TargetType="Menu">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Menu">
+                    <StackPanel Orientation="Horizontal" IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A title in the menu bar, with the menu that drops down from it -->
+    <ControlTemplate x:Key="MenuTitle" TargetType="MenuItem">
+        <Border x:Name="Box" Background="Transparent" CornerRadius="6" Height="30" Padding="8,0">
+            <Grid>
+                <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                <Popup x:Name="PART_Popup" Placement="Bottom" HorizontalOffset="-8" VerticalOffset="8" AllowsTransparency="True" Focusable="False"
+                       IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                    <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1" CornerRadius="8" Padding="5" MinWidth="200">
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                    </Border>
+                </Popup>
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Hover}" />
+            </Trigger>
+            <Trigger Property="IsSubmenuOpen" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Pressed}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
     <Style TargetType="MenuItem">
+        <Style.Triggers>
+            <Trigger Property="Role" Value="TopLevelHeader">
+                <Setter Property="Template" Value="{StaticResource MenuTitle}" />
+            </Trigger>
+        </Style.Triggers>
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -397,19 +444,9 @@
                             <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Left" />
                             <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="False" />
                             <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource Muted}" Margin="28,0,0,0" VerticalAlignment="Center" />
-                            <c:Icon x:Name="Arrow" Grid.Column="2" Kind="right" Size="12" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" Visibility="Collapsed" />
-                            <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="6" VerticalOffset="-6" AllowsTransparency="True" Focusable="False"
-                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
-                                <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1" CornerRadius="8" Padding="5" MinWidth="200">
-                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                </Border>
-                            </Popup>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="HasItems" Value="True">
-                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
-                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Selection}" />
                         </Trigger>

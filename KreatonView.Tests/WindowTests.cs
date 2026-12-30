@@ -400,7 +400,7 @@ public sealed class WindowTests : IDisposable
         {
             _app.Canvas.SetZoom(1);
             _app.Canvas.Tool = tool;
-            _app.Canvas.DrawFilled = false;
+            _app.Canvas.DrawFill = null;
         });
         return _app.Document!;
     }
@@ -426,6 +426,7 @@ public sealed class WindowTests : IDisposable
     [InlineData(CanvasTool.Ellipse, ShapeKind.Ellipse, 0)]
     [InlineData(CanvasTool.Line, ShapeKind.Line, 0)]
     [InlineData(CanvasTool.Arrow, ShapeKind.Arrow, 0)]
+    [InlineData(CanvasTool.BlockArrow, ShapeKind.BlockArrow, 0)]
     [InlineData(CanvasTool.Pen, ShapeKind.Pen, 1)] // a click with a pen makes a dot
     [InlineData(CanvasTool.Marker, ShapeKind.Marker, 1)]
     public void Dragging_draws_a_shape_that_can_be_undone(CanvasTool tool, ShapeKind kind, int clickAdds)
@@ -554,5 +555,166 @@ public sealed class WindowTests : IDisposable
         Drag(new Point(50, 250));
         _app.Call("CommitTextEdit");
         Assert.Single(doc.Layer);
+    }
+
+    private static void Click(System.Windows.Controls.Panel dots, Color? color) =>
+        dots.Children.Cast<FrameworkElement>().Single(d => (Color?)d.Tag == color).RaiseEvent(
+            new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+
+    [Fact]
+    public void The_fill_of_a_drawn_shape_can_be_changed_apart_from_its_border()
+    {
+        var doc = OpenForMouse(CanvasTool.Rectangle);
+        var before = _app.Get(() => _app.Canvas.DrawColor);
+        try
+        {
+            Drag(new Point(50, 40), new Point(150, 100));
+            _app.Do(() =>
+            {
+                _app.Canvas.Tool = CanvasTool.Select;
+                _app.Canvas.Select(doc.Layer[0]);
+                Click(_app.Part<System.Windows.Controls.Panel>("FillSwatches"), Color.FromRgb(0xFF, 0xDD, 0x33));
+                Click(_app.Part<System.Windows.Controls.Panel>("Swatches"), Color.FromRgb(0x35, 0x74, 0xF0));
+            });
+            Assert.Equal((Color.FromRgb(0x35, 0x74, 0xF0), Color.FromRgb(0xFF, 0xDD, 0x33)), (doc.Layer[0].Color, doc.Layer[0].Fill));
+            Assert.Equal("#FFFFDD33", App.Settings.FillColor);
+            Assert.Equal(0xFFFFDD33, Pictures.Pixel(_app.Get(doc.Flatten), 100, 70));
+
+            _app.Do(() => Click(_app.Part<System.Windows.Controls.Panel>("FillSwatches"), null));
+            Assert.Null(doc.Layer[0].Fill);
+            Assert.Null(App.Settings.FillColor);
+        }
+        finally
+        {
+            _app.Do(() => { _app.Canvas.DrawColor = before; _app.Canvas.DrawFill = null; });
+            (App.Settings.FillColor, App.Settings.DrawColor) = (null, before.ToString());
+        }
+    }
+
+    [Fact]
+    public void A_click_places_an_emoji_and_a_drag_gives_it_a_size()
+    {
+        var doc = OpenForMouse(CanvasTool.Emoji);
+        Drag(new Point(100, 100));
+        Drag(new Point(300, 200), new Point(260, 180)); // up and to the left
+        Assert.Equal(2, doc.Layer.Count);
+        Assert.All(doc.Layer, a => Assert.Equal(ShapeKind.Picture, a.Kind));
+        Near(new Point(68, 68), doc.Layer[0].A);
+        Near(new Point(132, 132), doc.Layer[0].B);
+        Near(new Point(260, 160), doc.Layer[1].A);
+        Near(new Point(300, 200), doc.Layer[1].B);
+        _app.Do(doc.Undo);
+        Assert.Single(doc.Layer);
+    }
+
+    /// <summary>Where the round handle is, in the picture.</summary>
+    private Point RotateHandle() => _app.Get(() =>
+    {
+        var place = ((Point Edge, Point Handle)?)typeof(ImageCanvas).GetMethod("RotateHandle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(_app.Canvas, null);
+        var m = _app.Canvas.ViewMatrix;
+        m.Invert();
+        return m.Transform(place!.Value.Handle);
+    });
+
+    [Fact]
+    public void A_drawn_shape_is_selected_and_can_be_changed_without_leaving_the_tool()
+    {
+        var doc = OpenForMouse(CanvasTool.Rectangle);
+        Drag(new Point(100, 100), new Point(200, 160));
+        var shape = Assert.Single(doc.Layer);
+        Assert.Same(shape, _app.Get(() => _app.Canvas.Selected));
+
+        Drag(new Point(200, 160), new Point(220, 180)); // its corner
+        Near(new Point(220, 180), shape.B);
+        Drag(new Point(100, 120), new Point(110, 130)); // its border
+        Near(new Point(110, 110), shape.Transform.Transform(shape.A));
+        Assert.Single(doc.Layer);
+
+        Drag(new Point(250, 200), new Point(300, 250)); // elsewhere: a new one
+        Assert.Equal(2, doc.Layer.Count);
+        Assert.Same(doc.Layer[1], _app.Get(() => _app.Canvas.Selected));
+        Drag(new Point(150, 150)); // a click selects the first again
+        Assert.Same(shape, _app.Get(() => _app.Canvas.Selected));
+        Assert.Equal(2, doc.Layer.Count);
+    }
+
+    [Theory]
+    [InlineData(CanvasTool.Rectangle)]
+    [InlineData(CanvasTool.Ellipse)]
+    [InlineData(CanvasTool.BlockArrow)]
+    public void A_shape_without_a_fill_can_be_selected_by_its_inside(CanvasTool tool)
+    {
+        var doc = OpenForMouse(tool);
+        Drag(new Point(50, 100), new Point(250, tool == CanvasTool.BlockArrow ? 100 : 200));
+        _app.Do(() => { _app.Canvas.Tool = CanvasTool.Select; _app.Canvas.Select(null); });
+        Drag(new Point(150, tool == CanvasTool.BlockArrow ? 100 : 150));
+        Assert.Same(doc.Layer[0], _app.Get(() => _app.Canvas.Selected));
+        Drag(new Point(380, 280));
+        Assert.Null(_app.Get(() => _app.Canvas.Selected));
+    }
+
+    [Fact]
+    public void The_round_handle_turns_a_shape_around_its_middle()
+    {
+        var doc = OpenForMouse(CanvasTool.Rectangle);
+        Drag(new Point(100, 130), new Point(200, 170));
+        var shape = doc.Layer[0];
+        var middle = new Point(150, 150);
+        var handle = RotateHandle();
+        Assert.True((handle - middle).Length > 20);
+
+        // A quarter turn: the handle goes to the side
+        var arm = handle - middle;
+        Drag(handle, middle + new Vector(-arm.Y, arm.X));
+        Near(middle, shape.Transform.Transform(new Point(150, 150)));
+        Near(new Point(170, 100), shape.Transform.Transform(new Point(100, 130)));
+        Assert.Single(doc.Layer);
+
+        _app.Do(doc.Undo);
+        Assert.Equal(Matrix.Identity, doc.Layer[0].Transform);
+    }
+
+    [Fact]
+    public void Shift_turns_in_steps_of_fifteen_degrees()
+    {
+        var doc = OpenForMouse(CanvasTool.Emoji);
+        Drag(new Point(200, 150));
+        var handle = RotateHandle();
+        var middle = new Point(200, 150);
+        var turn = new Matrix();
+        turn.Rotate(40);
+        Drag(handle, middle + turn.Transform(handle - middle), shift: true);
+        var x = doc.Layer[0].Transform.Transform(new Vector(1, 0));
+        Assert.Equal(45, Math.Atan2(x.Y, x.X) * 180 / Math.PI, 0.001);
+    }
+
+    [Fact]
+    public void Strokes_do_not_get_in_the_way_of_the_next_one()
+    {
+        var doc = OpenForMouse(CanvasTool.Pen);
+        Drag(new Point(50, 50), new Point(150, 50));
+        Assert.Null(_app.Get(() => _app.Canvas.Selected));
+        Drag(new Point(100, 50), new Point(100, 100));
+        Assert.Equal(2, doc.Layer.Count);
+    }
+
+    [Fact]
+    public void A_click_beside_a_text_ends_typing_and_selects_it()
+    {
+        var doc = OpenForMouse(CanvasTool.Text);
+        Drag(new Point(50, 100));
+        var boxes = _app.Get(() => (System.Windows.Controls.Canvas)_app.Window.FindName("TextHost"));
+        _app.Do(() => boxes.Children.OfType<System.Windows.Controls.TextBox>().Single().Text = "Hello");
+        Drag(new Point(300, 250));
+        var text = Assert.Single(doc.Layer);
+        Assert.Equal(0, _app.Get(() => boxes.Children.Count));
+        Assert.Same(text, _app.Get(() => _app.Canvas.Selected));
+
+        var middle = _app.Get(() => text.LocalBounds.TopLeft + (text.LocalBounds.BottomRight - text.LocalBounds.TopLeft) / 2);
+        Drag(middle, middle + new Vector(40, 30)); // moves it
+        Near(new Point(40, 30), text.Transform.Transform(new Point(0, 0)));
+        Drag(middle + new Vector(40, 30)); // a click edits it
+        Assert.Equal(1, _app.Get(() => boxes.Children.Count));
+        _app.Call("CancelTextEdit");
     }
 }

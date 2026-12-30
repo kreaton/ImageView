@@ -251,4 +251,55 @@ public sealed class ClipboardTests : IDisposable
         _app.Answer("Save changes?", "Don't Save");
         _app.WaitForPicture(path);
     }
+
+    // ---- Paste into the picture -----------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_picture_or_a_copied_file_can_be_pasted_into_the_open_one(bool file)
+    {
+        var path = _pictures.Add("a.png", 100, 80);
+        _app.Open(path);
+        var doc = _app.Document!;
+        var other = _pictures.Add("b.png", 30, 20, 0xFFFF0000);
+        Put(data =>
+        {
+            if (file) data.SetFileDropList([other]);
+            else data.SetImage(Pictures.Plain(30, 20, 0xFFFF0000));
+        });
+        _app.Start("pasteInto");
+        _app.WaitFor(() => doc.Layer.Count == 1, "the pasted picture");
+        Assert.Equal((path, doc), (_app.CurrentPath, _app.Document));
+        var shape = doc.Layer[0];
+        Assert.Equal((new Point(35, 30), new Point(65, 50)), (shape.A, shape.B)); // its own size, in the middle
+        _app.WaitFor(() => _app.Canvas.Selected == shape, "the selection");
+        var result = _app.Get(doc.Flatten);
+        Assert.Equal((0xFFFF0000, 0xFF336699), (Pictures.Pixel(result, 50, 40), Pictures.Pixel(result, 10, 10)));
+
+        _app.Do(doc.Undo);
+        Assert.Empty(doc.Layer);
+        Assert.False(doc.IsDirty);
+    }
+
+    [Fact]
+    public void A_pasted_picture_that_is_too_large_is_made_to_fit()
+    {
+        _app.Open(_pictures.Add("a.png", 100, 80));
+        Put(data => data.SetImage(Pictures.Plain(1000, 500)));
+        _app.Start("pasteInto");
+        _app.WaitFor(() => _app.Document!.Layer.Count == 1, "the pasted picture");
+        var shape = _app.Document!.Layer[0];
+        Assert.Equal((80, 40), (Math.Round(shape.B.X - shape.A.X, 3), Math.Round(shape.B.Y - shape.A.Y, 3)));
+    }
+
+    [Fact]
+    public void Pasting_words_into_a_picture_changes_nothing()
+    {
+        _app.Open(_pictures.Add("a.png"));
+        Put(data => data.SetText("words"));
+        _app.Start("pasteInto");
+        WaitForMessage("no image on the clipboard");
+        Assert.Empty(_app.Document!.Layer);
+    }
 }

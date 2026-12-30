@@ -186,4 +186,76 @@ public sealed class ViewTests : IDisposable
         var (shown, expected) = _app.Look("Resize Image", d => (((SolidColorBrush)d.Foreground).Color, ColorOf(Theme("Light"), "Text")));
         Assert.Equal(expected, shown);
     }
+
+    // ---- The top bar ----------------------------------------------------------------------------------
+
+    private static MenuItem[] Items(ItemsControl menu) => [.. menu.Items.OfType<MenuItem>()];
+
+    [Fact]
+    public void The_menus_are_in_the_top_bar_and_know_what_is_possible()
+    {
+        Assert.Equal(["_File", "_Edit", "_Image", "_Draw", "_View", "_Help"], _app.Get(() => Items(_app.Part<Menu>("MainMenu")).Select(m => (string)m.Header).ToArray()));
+
+        Assert.False(CanFlip());
+        _app.Open(_pictures.Add("a.png"));
+        Assert.True(CanFlip());
+
+        // Raised by hand: a menu that really opens would take the mouse
+        bool CanFlip() => _app.Get(() =>
+        {
+            var image = Items(_app.Part<Menu>("MainMenu"))[2];
+            image.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, image));
+            return Items(image).Single(m => (string)m.Header == "Flip Horizontally").IsEnabled;
+        });
+    }
+
+    [Fact]
+    public void A_menu_item_does_its_work()
+    {
+        _app.Open(_pictures.Add("a.png"));
+        _app.Do(() => Items(Items(_app.Part<Menu>("MainMenu"))[2])[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
+        Assert.True(_app.Document!.IsDirty);
+    }
+
+    [Fact]
+    public void The_about_button_opens_the_about_box()
+    {
+        _app.Do(() => _app.Window.Dispatcher.BeginInvoke(() => _app.Part<Button>("AboutButton").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
+        Assert.Contains("KreatonView", _app.Answer("About KreatonView", "OK"));
+    }
+
+    [Theory]
+    [InlineData(760, false)]
+    [InlineData(1280, true)]
+    public void Everything_in_the_top_bar_fits(double width, bool turnButtons)
+    {
+        var before = _app.Get(() => _app.Window.Width);
+        try
+        {
+            _app.Do(() =>
+            {
+                _app.Window.Width = width;
+                _app.Part<TextBlock>("FolderName").Text = "A folder with quite a long name, longer than there is room for";
+                _app.Window.UpdateLayout();
+            });
+            _app.Do(() =>
+            {
+                Assert.Equal(turnButtons, _app.Part<UIElement>("TurnButtons").IsVisible);
+                var bar = _app.Part<DockPanel>("TitleBar");
+                var folder = _app.Part<Button>("FolderButton");
+                var menu = _app.Part<Menu>("MainMenu");
+                var left = folder.TranslatePoint(default, bar).X;
+                Assert.True(left >= menu.TranslatePoint(new Point(menu.ActualWidth, 0), bar).X);
+                Assert.True(folder.ActualWidth > 50, $"The folder button is only {folder.ActualWidth} wide");
+            });
+        }
+        finally
+        {
+            _app.Do(() =>
+            {
+                _app.Window.Width = before;
+                _app.Part<TextBlock>("FolderName").Text = "KreatonView";
+            });
+        }
+    }
 }

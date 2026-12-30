@@ -158,7 +158,7 @@ public sealed class UpdaterTests : IDisposable
         EditPicture();
         if (busy) _app.SetBusy(true);
         _app.Do(() => Updater.CloseAndInstall(_app.Window));
-        if (busy) _app.Do(() => { }); // the window decides a moment later
+        if (busy) _app.Window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle); // the window decides a moment later, at a low priority
         else _app.Answer("Save changes?", "Cancel");
         Assert.True(_app.Get(() => _app.Window.IsVisible));
         Installs(Exit(releases), "1.0.1", restart: false);

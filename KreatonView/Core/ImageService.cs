@@ -106,6 +106,7 @@ public static partial class ImageService
             Xmp = xmpBytes,
             Metadata = meta,
             MapUrl = map,
+            DateTaken = MetadataReader.DateTaken(exif),
             Stamp = stamp
         };
     }

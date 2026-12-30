@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -117,28 +118,76 @@ public partial class MainWindow
         try { View.DrawColor = (Color)ColorConverter.ConvertFromString(Settings.DrawColor); }
         catch (FormatException) { View.DrawColor = (Color)ColorConverter.ConvertFromString(Palette[0]); }
 
+        if (Settings.FillColor is { } fill)
+        {
+            try { View.DrawFill = (Color)ColorConverter.ConvertFromString(fill); }
+            catch (FormatException) { /* no fill */ }
+        }
+
+        FillSwatches.Children.Add(CreateDot(null, "No fill", () => SetFill(null)));
         foreach (var hex in Palette)
         {
             var color = (Color)ColorConverter.ConvertFromString(hex);
-            var dot = new Border
+            Swatches.Children.Add(CreateDot(color, null, () =>
             {
-                Width = 24, Height = 24, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Background = Brushes.Transparent,
-                Cursor = Cursors.Hand, Tag = color,
-                Child = new Border
-                {
-                    Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(color),
-                    BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(70, 128, 128, 128))
-                }
-            };
-            dot.MouseLeftButtonDown += (_, e) =>
-            {
-                e.Handled = true;
                 View.DrawColor = color;
                 Settings.DrawColor = hex;
                 ChangeSelected("color", a => a.Color = color);
                 UpdateDrawBar();
+            }));
+            FillSwatches.Children.Add(CreateDot(color, null, () => SetFill(color)));
+        }
+
+        foreach (var emoji in Emoji.Common)
+        {
+            var button = new RadioButton
+            {
+                Style = (Style)FindResource("IconButton"), Tag = emoji, IsChecked = emoji == View.DrawEmoji,
+                Content = new Image { Source = Emoji.Picture(emoji), Width = 20, Height = 20 }
             };
-            Swatches.Children.Add(dot);
+            System.Windows.Automation.AutomationProperties.SetName(button, emoji);
+            button.Checked += (_, _) => View.DrawEmoji = emoji;
+            EmojiPanel.Children.Add(button);
+        }
+    }
+
+    private void SetFill(Color? color)
+    {
+        View.DrawFill = color;
+        Settings.FillColor = color?.ToString(CultureInfo.InvariantCulture);
+        ChangeSelected("fill", a => a.Fill = color);
+        UpdateDrawBar();
+    }
+
+    /// <summary>A round colour button; no colour is a circle with a line through it.</summary>
+    private static Border CreateDot(Color? color, string? tip, Action pick)
+    {
+        var dot = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Background = Brushes.Transparent,
+            Cursor = Cursors.Hand, Tag = color, ToolTip = tip,
+            Child = color is { } c
+                ? new Border
+                {
+                    Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(c),
+                    BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(70, 128, 128, 128))
+                }
+                : new Icon { Kind = "none", HorizontalAlignment = HorizontalAlignment.Center }
+        };
+        dot.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            pick();
+        };
+        return dot;
+    }
+
+    private static void MarkDot(Panel dots, Color? color)
+    {
+        foreach (Border dot in dots.Children)
+        {
+            if ((Color?)dot.Tag == color) dot.SetResourceReference(Border.BorderBrushProperty, "Accent");
+            else dot.BorderBrush = Brushes.Transparent;
         }
     }
 
@@ -146,7 +195,12 @@ public partial class MainWindow
     {
         if (_syncingBar) return;
         var selected = View.Selected;
-        var kind = selected?.Kind ?? (View.Tool is CanvasTool.Select or CanvasTool.Crop ? null : Enum.Parse<ShapeKind>(View.Tool.ToString()));
+        ShapeKind? kind = selected?.Kind ?? View.Tool switch
+        {
+            CanvasTool.Select or CanvasTool.Crop => null,
+            CanvasTool.Emoji => ShapeKind.Picture,
+            var tool => Enum.Parse<ShapeKind>(tool.ToString())
+        };
         DrawBar.Visibility = _doc != null && kind != null ? Visibility.Visible : Visibility.Collapsed;
         if (kind == null) return;
 
@@ -159,16 +213,12 @@ public partial class MainWindow
         var unit = View.Unit * (kind == ShapeKind.Marker ? 5 : 1);
         SizeSlider.Value = text ? selected?.FontSize / View.Unit ?? View.TextSize : selected?.Thickness / unit ?? View.DrawSize;
         SizeText.Text = SizeSlider.Value.ToString("0");
-        FillToggle.Visibility = kind is ShapeKind.Rectangle or ShapeKind.Ellipse ? Visibility.Visible : Visibility.Collapsed;
-        FillToggle.IsChecked = selected?.Filled ?? View.DrawFilled;
+        MarkDot(Swatches, selected?.Color ?? View.DrawColor);
+        MarkDot(FillSwatches, selected != null ? selected.Fill : View.DrawFill);
         RemoveShape.Visibility = selected != null ? Visibility.Visible : Visibility.Collapsed;
-
-        var color = selected?.Color ?? View.DrawColor;
-        foreach (Border dot in Swatches.Children)
-        {
-            if ((Color)dot.Tag == color) dot.SetResourceReference(Border.BorderBrushProperty, "Accent");
-            else dot.BorderBrush = Brushes.Transparent;
-        }
+        LineOptions.Visibility = kind != ShapeKind.Picture ? Visibility.Visible : Visibility.Collapsed;
+        BorderLabel.Visibility = FillOptions.Visibility = Annotation.HasFill(kind) ? Visibility.Visible : Visibility.Collapsed;
+        EmojiPanel.Visibility = View.Tool == CanvasTool.Emoji ? Visibility.Visible : Visibility.Collapsed;
 
         _syncingBar = false;
     }
@@ -190,13 +240,6 @@ public partial class MainWindow
 
         SizeText.Text = value.ToString("0");
         StyleTextBox();
-    }
-
-    private void OnFillClick(object sender, RoutedEventArgs e)
-    {
-        var filled = FillToggle.IsChecked == true;
-        View.DrawFilled = filled;
-        ChangeSelected("fill", a => a.Filled = filled);
     }
 
     private void OnRemoveShapeClick(object sender, RoutedEventArgs e) => View.DeleteSelected();
@@ -316,6 +359,7 @@ public partial class MainWindow
             var changed = _textIsNew ? text.Length > 0
                 : original == null || original.Text != text || original.Color != shape.Color || original.FontSize != shape.FontSize;
             if (changed) _doc.Commit(before);
+            if (_doc.Layer.Contains(shape)) View.Select(shape);
         }
 
         View.Redraw();
@@ -472,6 +516,30 @@ public partial class MainWindow
         var doc = new EditorDocument(image, null);
         doc.MarkUnsaved();
         SetDocument(doc);
+        View.Focus();
+    }
+
+    /// <summary>Puts the picture on the clipboard, or a copied picture file, on the drawing layer.</summary>
+    private async Task PasteIntoAsync()
+    {
+        CommitTextEdit();
+        BitmapSource? image;
+        StringCollection? files;
+        try { (image, files) = ReadClipboard(); }
+        catch (COMException) { throw new IOException("The clipboard is in use by another app. Try again."); }
+
+        if (files?.Cast<string>().FirstOrDefault(ImageFormats.IsImage) is { } file)
+            image = await InBackground(() => ImageService.Load(file).Bitmap);
+
+        if (image == null)
+        {
+            Notify("There is no image on the clipboard.");
+            return;
+        }
+
+        if (image.CanFreeze) image.Freeze();
+        SetTool(CanvasTool.Select);
+        View.AddPicture(image);
         View.Focus();
     }
 

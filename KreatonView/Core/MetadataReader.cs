@@ -71,6 +71,14 @@ public static class MetadataReader
         return (items.OrderBy(i => Array.IndexOf(order, i.Group)).ToList(), map);
     }
 
+    /// <summary>When the picture was taken by the clock of the camera, or else when it was digitized. Null if that is unknown.</summary>
+    public static DateTime? DateTaken(IExifProfile? exif) =>
+        ReadDate(exif?.GetValue(ExifTag.DateTimeOriginal)?.Value) ?? ReadDate(exif?.GetValue(ExifTag.DateTimeDigitized)?.Value);
+
+    /// <summary>Cameras without a set clock write zeros or spaces, which are no date.</summary>
+    private static DateTime? ReadDate(string? text) =>
+        DateTime.TryParseExact(text?.Trim('\0', ' '), "yyyy:MM:dd HH:mm:ss", Inv, DateTimeStyles.None, out var date) && date.Year > 1800 ? date : null;
+
     private static double? Coordinate(Rational[]? dms, string? reference)
     {
         if (dms is not { Length: >= 3 }) return null;

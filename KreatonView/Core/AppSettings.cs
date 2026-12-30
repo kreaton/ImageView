@@ -15,6 +15,7 @@ public sealed class AppSettings
     public double Height { get; set; } = 820;
     public bool Maximized { get; set; }
     public string DrawColor { get; set; } = "#FFF24B4B";
+    public string? FillColor { get; set; }
     public double DrawSize { get; set; } = 4;
     public double TextSize { get; set; } = 32;
     public int Quality { get; set; } = 90;

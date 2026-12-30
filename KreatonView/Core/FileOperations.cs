@@ -38,6 +38,17 @@ public static class FileOperations
         }
     }
 
+    /// <summary>Sets when a file was created and modified, in local time.</summary>
+    public static void SetDate(string path, DateTime date)
+    {
+        File.SetLastWriteTime(path, date);
+        File.SetCreationTime(path, date);
+    }
+
+    /// <summary>True if both dates of the file are this one. Some drives keep time in steps of two seconds.</summary>
+    public static bool HasDate(FileInfo file, DateTime date) =>
+        (file.LastWriteTime - date).Duration() <= TimeSpan.FromSeconds(2) && (file.CreationTime - date).Duration() <= TimeSpan.FromSeconds(2);
+
     public static void OpenWithShell(string target) =>
         Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
 
