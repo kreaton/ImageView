@@ -1,0 +1,153 @@
+# KreatonView
+
+[![Release](https://img.shields.io/github/v/release/kreaton/KreatonView)](https://github.com/kreaton/KreatonView/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
+![.NET 10](https://img.shields.io/badge/.NET-10-lightgrey)
+![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
+[![GitHub stars](https://img.shields.io/github/stars/kreaton/KreatonView?style=flat&logo=github&color=yellow)](https://github.com/kreaton/KreatonView/stargazers)
+
+⭐ If KreatonView earns a place on your machine, [star it on GitHub](https://github.com/kreaton/KreatonView). It's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
+
+⬇️ **[Download the installer](https://github.com/kreaton/KreatonView/releases/latest/download/KreatonView-win-Setup.exe)** · [How to install](#install)
+
+![KreatonView with a picture open, the files of the folder on the left and the drawing tools beside them](images/screenshot.png)
+
+**A small, fast image viewer and editor, for Windows.**
+
+Open a picture and step through its folder, zoom and pan, crop, rotate and resize, draw arrows, shapes and text, and look up the camera data. Many shortcuts match IrfanView.
+
+## Install
+
+**[Download the installer](https://github.com/kreaton/KreatonView/releases/latest/download/KreatonView-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
+
+The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
+
+The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
+
+**You only need to install it once: the app updates itself.** It checks for a newer version each time it starts, downloads it in the background and installs it when you close the app.
+
+## What it does
+
+- Browse a folder with the arrow keys, sorted as in Explorer, and move, copy, rename or delete files as you go
+- Crop, rotate by a quarter turn or any angle, flip and resize
+- Draw rectangles, ellipses, lines, arrows, pen and highlighter strokes, and text. They stay movable on a layer of their own until you go to another file; saving writes them into the picture
+- Undo and redo
+- Image info from EXIF, with a link to the place on a map
+- Copy a picture, or paste one from the clipboard as a new image
+- Dark and light theme, full screen
+
+| | Formats |
+|---|---|
+| View | JPG, PNG, TIFF (all pages), WebP, HEIC/HEIF, AVIF, GIF, BMP, ICO |
+| Save | PNG, JPG, WebP, TIFF, BMP, GIF |
+
+## Keyboard shortcuts
+
+F1 lists every shortcut. The most used:
+
+| Key | Action |
+| --- | --- |
+| ←, → | Previous, next file |
+| Home, End | First, last file |
+| Page Up, Page Down | Previous, next page of a TIFF |
+| +, -, F, 1 | Zoom in, zoom out, fit to the window, actual size |
+| Enter or F11 | Full screen |
+| I | Image info |
+| F2, F7, F8, Del | Rename, move, copy, delete the file |
+| L, R | Rotate left, right |
+| H, V | Flip horizontally, vertically |
+| Ctrl+R, Ctrl+U | Resize, rotate by an angle |
+| C | Crop |
+| Q, B, O, N, A, P, M, T | Select, rectangle, ellipse, line, arrow, pen, highlighter, text |
+| Ctrl+S, Ctrl+Shift+S | Save, save as |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+C, Ctrl+V | Copy the image, paste as a new image |
+
+The mouse wheel zooms, dragging pans, and a double-click switches between fit and 100%. Hold Shift while drawing for squares, circles and 45° lines.
+
+## Good to know
+
+- The app takes a file or folder as its argument, so it works with **Open with** in Explorer. It doesn't change which program opens your pictures.
+- Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data, and formats that cannot be written.
+- EXIF is kept when saving JPG, PNG and WebP. TIFF, BMP and GIF are saved without it.
+- Settings are in `%AppData%\KreatonView\settings.json`.
+- The only network traffic is the update check against this repository's releases. The map opens in your browser, and only when you click it.
+- The version is shown in **About**, with the build time and commit.
+
+## Credits
+
+Made by Per Hejndorf, with Claude (Anthropic). **About** lists the libraries too.
+
+- [Magick.NET](https://github.com/dlemstra/Magick.NET) by Dirk Lemstra (Apache-2.0), with [ImageMagick](https://imagemagick.org), for reading and writing the image formats
+- [Velopack](https://velopack.io) (MIT), for installs and updates
+
+© 2026 Per Hejndorf
+
+---
+
+## For developers
+
+The app is built with WPF on .NET 10. Installs and updates use Velopack.
+
+| Folder | What's there |
+|---|---|
+| `KreatonView/Core` | Decoding, saving, EXIF, folder browsing, file operations, settings |
+| `KreatonView/Drawing` | The open document, undo history, drawing objects |
+| `KreatonView/Controls` | The image canvas (zoom, pan, crop, draw) and the icons |
+| `KreatonView/Dialogs`, `Themes` | Windows and the dark and light styles |
+| `KreatonView/MainWindow.xaml.cs` | All actions, with their shortcuts, are defined once in `CreateActions` |
+| `KreatonView/BuildInfo`, `Updater`, `Program` | Version stamping, background updates and Velopack's start-up hook |
+| `KreatonView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo |
+
+### Build and run
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `KreatonView.slnx` in a Visual Studio version that supports .NET 10, or in Rider.
+
+```powershell
+dotnet build KreatonView.slnx
+```
+
+```powershell
+dotnet run --project KreatonView
+```
+
+### Test
+
+```powershell
+dotnet test KreatonView.Tests
+```
+
+### Releases
+
+Every push to `main` runs the tests and, if they pass, builds and publishes the next version as a GitHub release (`.github/workflows/release.yml`, which runs `KreatonView/BuildRelease.ps1` with [Velopack](https://velopack.io)). To push without releasing, add `[skip ci]` to the commit message. To build an installer locally without publishing, run `KreatonView\BuildRelease.ps1 -LocalOnly`. It needs the vpk tool at the same version as the Velopack package:
+
+```powershell
+dotnet tool install -g vpk --version 1.3.39-g8d2844f
+```
+
+The repository must stay public, because the update check reads its releases without logging in.
+
+### Versioning
+
+Major.Minor is set by hand in [`Directory.Build.props`](Directory.Build.props). `BuildRelease.ps1` continues the patch number from the latest GitHub release with that Major.Minor; local builds are x.y.0. The .NET SDK adds the git commit, and `Directory.Build.props` stamps the build time.
+
+## Changelog
+
+See [CHANGELOG.md](https://github.com/kreaton/KreatonView/blob/changelog/CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
+
+## License & Authorship
+
+This project is distributed under the terms of the [MIT License](LICENSE).
+
+**AI authorship note:** Most of the source code in this repository was generated with AI coding agents (Claude Code), under my direction and review. Purely AI-generated material may not be eligible for copyright protection in some jurisdictions. To the extent any part of this project is protected by copyright, it is licensed under the MIT License, and the license's warranty and liability disclaimers apply to the project as a whole.
+
+<!-- notices:start -->
+### Independent development
+
+KreatonView is an independent, personal project developed by Per Hejndorf. It is not affiliated with, endorsed by or sponsored by IrfanView, ImageMagick, Microsoft or any other rights holder. Product names and logos are trademarks of their respective owners and are used only to identify the services and tools the project works with.
+
+### Third-party notices and asset provenance
+
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists every third-party library the project uses, with version, licence, source and whether it was modified. It also records where the icon and images came from and how they are licensed.
+<!-- notices:end -->
