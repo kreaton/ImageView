@@ -21,12 +21,15 @@ internal static class Updater
     public static bool IsAvailable => _manager != null;
 
     /// <summary>Starts checking and downloading without waiting. Call after VelopackApp.Build().Run().</summary>
-    public static void Start(string releasesUrl)
-    {
-        var manager = new UpdateManager(new GithubSource(releasesUrl, accessToken: null, prerelease: false));
-        if (!manager.IsInstalled) return;
+    public static void Start(string releasesUrl) =>
+        Start(new UpdateManager(new GithubSource(releasesUrl, accessToken: null, prerelease: false)));
 
-        _manager = manager;
+    /// <summary>The tests start here, with releases and an installer of their own.</summary>
+    public static void Start(UpdateManager manager)
+    {
+        _manager = manager.IsInstalled ? manager : null;
+        _download = Task.FromResult<VelopackAsset?>(null);
+        _restartAfterInstall = false;
         _ = DownloadLatestAsync();      // a failure (offline, GitHub unreachable) is ignored here: the next start tries again
     }
 

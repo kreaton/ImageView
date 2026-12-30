@@ -22,6 +22,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="KreatonView.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Assets\KreatonView.ico" />
     <Resource Include="Assets\bmc-button.png" />
     <None Include="..\LICENSE;..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

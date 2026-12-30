@@ -20,7 +20,7 @@ public partial class AboutDialog
 
     /// <summary>An .ico holds several sizes and WPF would pick a small one; take the largest so it is sharp when scaled.</summary>
     private static ImageSource LargestIcon() =>
-        BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/KreatonView.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
+        BitmapDecoder.Create(new Uri("pack://application:,,,/KreatonView;component/Assets/KreatonView.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
             .Frames.MaxBy(f => f.PixelWidth)!;
 
     /// <summary>Checks GitHub releases through Velopack and offers to install a newer version.</summary>

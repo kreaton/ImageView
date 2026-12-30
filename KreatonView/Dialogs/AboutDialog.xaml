@@ -42,7 +42,7 @@
         <TextBlock Margin="0,12,0,0" HorizontalAlignment="Left">
             <Hyperlink NavigateUri="https://www.buymeacoffee.com/phejndorf" RequestNavigate="OnLink" TextDecorations="{x:Null}"
                        ToolTip="buymeacoffee.com/phejndorf" AutomationProperties.Name="Buy me a coffee">
-                <Image Source="/Assets/bmc-button.png" Width="128" Height="36" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image Source="/KreatonView;component/Assets/bmc-button.png" Width="128" Height="36" RenderOptions.BitmapScalingMode="HighQuality" />
             </Hyperlink>
         </TextBlock>
 

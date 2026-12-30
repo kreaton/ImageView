@@ -98,7 +98,7 @@ The app is built with WPF on .NET 10. Installs and updates use Velopack.
 | `KreatonView/Dialogs`, `Themes` | Windows and the dark and light styles |
 | `KreatonView/MainWindow.xaml.cs` | All actions, with their shortcuts, are defined once in `CreateActions` |
 | `KreatonView/BuildInfo`, `Updater`, `Program` | Version stamping, background updates and Velopack's start-up hook |
-| `KreatonView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen and the themes in the real window |
+| `KreatonView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes and updating in the real window |
 
 ### Build and run
 
