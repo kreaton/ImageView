@@ -80,6 +80,36 @@ public sealed class ImageTests : IDisposable
         Assert.Contains(again.Metadata, m => m.Value.Contains("TestCam"));
     }
 
+    [Theory]
+    [InlineData(".jpg", "attribute")]
+    [InlineData(".jpg", "element")]
+    [InlineData(".png", "attribute")]
+    [InlineData(".png", "element")]
+    [InlineData(".webp", "attribute")]
+    [InlineData(".webp", "element")]
+    public void Xmp_is_kept_and_its_orientation_reset(string extension, string style)
+    {
+        var (attribute, element) = style == "attribute" ? (" tiff:Orientation=\"6\"", "") : ("", "<tiff:Orientation>6</tiff:Orientation>");
+        var xmp = $"<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" "
+            + $"xmlns:tiff=\"http://ns.adobe.com/tiff/1.0/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\" xmp:Rating=\"4\" photoshop:City=\"Ærøskøbing\"{attribute}>{element}</rdf:Description></rdf:RDF></x:xmpmeta>";
+        var path = Path.Combine(_dir, "rated" + extension);
+        using (var image = new MagickImage(MagickColors.Red, 40, 20))
+        {
+            image.SetProfile(new XmpProfile(System.Text.Encoding.UTF8.GetBytes(xmp)));
+            image.Orientation = ImageMagick.Orientation.RightTop; // the writer copies this into the profile
+            image.Write(path);
+        }
+
+        var loaded = ImageService.Load(path);
+        Assert.Contains(xmp, System.Text.Encoding.UTF8.GetString(loaded.Xmp!));
+        ImageService.Save(loaded.Bitmap, path, new SaveOptions(Format(extension), 90, true), loaded);
+
+        var kept = ImageService.Load(path).Xmp;
+        Assert.NotNull(kept);
+        var expected = xmp.Replace("Orientation=\"6\"", "Orientation=\"1\"").Replace(">6<", ">1<");
+        Assert.Contains(expected, System.Text.Encoding.UTF8.GetString(kept));
+    }
+
     [Fact]
     public void An_empty_file_is_refused()
     {

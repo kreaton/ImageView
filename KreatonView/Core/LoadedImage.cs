@@ -19,6 +19,7 @@ public sealed class LoadedImage
     public byte[]? Xmp { get; init; }
     public IReadOnlyList<MetaItem> Metadata { get; init; } = [];
     public string? MapUrl { get; init; }
+    public FileStamp? Stamp { get; init; }
 
     public long ByteSize => (long)Bitmap.PixelWidth * Bitmap.PixelHeight * 4;
 }

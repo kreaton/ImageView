@@ -21,6 +21,13 @@ public sealed class EditorDocument(BitmapSource bitmap, LoadedImage? source)
     private bool _layerVisible = true;
 
     public LoadedImage? Source { get; } = source;
+
+    /// <summary>The file as this picture was last read from it or saved to it.</summary>
+    public FileStamp? Stamp { get; set; } = source?.Stamp;
+
+    /// <summary>True when saving over the file would undo what another program did to it.</summary>
+    public bool IsChangedOnDisk(string path) => Stamp != null && FileStamp.Of(path) is { } now && now != Stamp;
+
     public BitmapSource Bitmap { get; private set; } = bitmap;
     public List<Annotation> Layer { get; private set; } = [];
 

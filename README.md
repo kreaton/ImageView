@@ -69,8 +69,8 @@ The mouse wheel zooms, dragging pans, and a double-click switches between fit an
 ## Good to know
 
 - The app takes a file or folder as its argument, so it works with **Open with** in Explorer. It doesn't change which program opens your pictures.
-- Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data, and formats that cannot be written.
-- EXIF is kept when saving JPG, PNG and WebP. TIFF, BMP and GIF are saved without it.
+- Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data or a description, and formats that cannot be written. It also asks first when another program has changed the file since you opened it.
+- EXIF, IPTC and XMP are kept when saving JPG, PNG and WebP. TIFF, BMP and GIF are saved without them.
 - Settings are in `%AppData%\KreatonView\settings.json`.
 - The only network traffic is the update check against this repository's releases. The map opens in your browser, and only when you click it.
 - The version is shown in **About**, with the build time and commit.

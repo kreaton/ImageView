@@ -337,8 +337,9 @@ public partial class MainWindow
                 reason = "This file has several pages. Only the current page will be saved, so choose a new name to keep the others.";
             else if (ImageService.IsHighBitDepth(_path))
                 reason = "This file has more than 8 bits per colour. Editing uses 8 bits, so choose a new name to keep the original quality.";
-            else if (!format.HasMetadata && doc.Source?.Metadata.Any(m => m.Group is "Camera" or "Exposure" or "Location") == true)
-                reason = $"This file has EXIF data, which KreatonView cannot write to {format.Name}. Choose JPEG, PNG or WebP to keep it.";
+            else if (!format.HasMetadata && doc.Source is { } s
+                     && ((s.Xmp ?? s.Iptc) != null || s.Metadata.Any(m => m.Group is "Camera" or "Exposure" or "Location")))
+                reason = $"This file has camera data or a description, which KreatonView cannot write to {format.Name}. Choose JPEG, PNG or WebP to keep it.";
         }
 
         if (_path == null || format == null || reason != null)
@@ -347,22 +348,36 @@ public partial class MainWindow
             return;
         }
 
+        if (doc.IsChangedOnDisk(_path))
+        {
+            var message = $"“{Path.GetFileName(_path)}” was changed by another program after you opened it. Overwriting it replaces those changes with your picture.";
+            switch (MessageDialog.Show(this, "File has changed", message, "Save As…", "Overwrite", "Cancel"))
+            {
+                case 0:
+                    await SaveAsAsync("Choose a new name to keep the changed file as it is.", format.Extension);
+                    return;
+                case 2:
+                    return;
+            }
+        }
+
         var quality = Math.Max(90, doc.Source?.Quality ?? 0);
         await WriteAsync(doc, _path, new SaveOptions(format, quality, true));
+        doc.Stamp = FileStamp.Of(_path);
         _folder.Refresh();
         SetList();
         UpdateInfo();
         Notify(HiddenLayerNote(doc) ?? "Saved");
     }
 
-    private async Task SaveAsAsync(string? reason)
+    private async Task SaveAsAsync(string? reason, string extension = ".png")
     {
         CommitTextEdit();
         var doc = _doc!;
         var folder = _path != null ? Path.GetDirectoryName(_path)! : _folder.Folder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         var name = _path != null ? Path.GetFileName(_path) : $"Image {DateTime.Now:yyyy-MM-dd HHmmss}.png";
         // When saving over the original would lose something, suggest a free name instead.
-        if (reason != null) name = Path.GetFileNameWithoutExtension(name) + " edited.png";
+        if (reason != null) name = Path.GetFileNameWithoutExtension(name) + " edited" + extension;
         var format = ImageFormats.ForPath(name) ?? ImageFormats.SaveFormats[0];
         if (reason != null) name = Path.GetFileName(FileOperations.UniquePath(Path.Combine(folder, name)));
 
@@ -377,6 +392,7 @@ public partial class MainWindow
         if (_path == null || sameFolder)
         {
             _path = dialog.FullPath;
+            doc.Stamp = FileStamp.Of(_path);
             if (sameFolder) _folder.Refresh();
             else OpenFolder(target);
             SetList();

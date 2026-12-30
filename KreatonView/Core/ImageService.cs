@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,15 +11,17 @@ namespace KreatonView.Core;
 public enum Turn { Right, Left, FlipHorizontal, FlipVertical }
 
 /// <summary>Decoding, encoding and the pixel operations that WPF has no good answer for.</summary>
-public static class ImageService
+public static partial class ImageService
 {
     public static LoadedImage Load(string path, int frame = 0)
     {
         // Reading through a stream keeps Magick from interpreting characters such as [0] or % in the
         // file name, and the sharing flags let the file be moved or deleted while it is on screen.
         byte[] data;
+        FileStamp stamp;
         using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
+            stamp = new FileStamp(File.GetLastWriteTimeUtc(fs.SafeFileHandle), fs.Length);
             data = new byte[fs.Length];
             fs.ReadExactly(data);
         }
@@ -35,7 +38,7 @@ public static class ImageService
         frame = Math.Clamp(frame, 0, frames - 1);
 
         using var image = ReadFrame(data, path, frame, frames);
-        return Convert(image, frame, frames, data);
+        return Convert(image, frame, frames, data, stamp);
     }
 
     private static MagickImage ReadFrame(byte[] data, string path, int frame, int frames)
@@ -70,7 +73,7 @@ public static class ImageService
         }
     }
 
-    private static LoadedImage Convert(MagickImage image, int frame, int frames, byte[] data)
+    private static LoadedImage Convert(MagickImage image, int frame, int frames, byte[] data, FileStamp stamp)
     {
         var format = image.Format.ToString().ToUpperInvariant();
         var quality = image.Format is MagickFormat.Jpeg or MagickFormat.Jpg ? (int)image.Quality : 0;
@@ -102,7 +105,8 @@ public static class ImageService
             Iptc = iptcBytes,
             Xmp = xmpBytes,
             Metadata = meta,
-            MapUrl = map
+            MapUrl = map,
+            Stamp = stamp
         };
     }
 
@@ -200,6 +204,7 @@ public static class ImageService
 
     private static void CopyMetadata(LoadedImage origin, MagickImage image)
     {
+        image.Orientation = ImageMagick.Orientation.TopLeft; // the writer copies this into the EXIF and XMP profiles
         if (origin.Exif != null)
         {
             var exif = new ExifProfile(origin.Exif);
@@ -209,15 +214,23 @@ public static class ImageService
             exif.SetValue(ExifTag.PixelYDimension, new Number(image.Height));
             exif.RemoveThumbnail();
             image.SetProfile(exif);
-            image.Orientation = ImageMagick.Orientation.TopLeft; // the writer copies this into the profile
         }
 
         if (origin.Iptc != null) image.SetProfile(new IptcProfile(origin.Iptc));
 
-        // XMP can carry its own orientation, which would make other viewers rotate the picture twice.
-        if (origin.Xmp != null && !Encoding.UTF8.GetString(origin.Xmp).Contains("tiff:Orientation"))
-            image.SetProfile(new XmpProfile(origin.Xmp));
+        if (origin.Xmp != null) image.SetProfile(new XmpProfile(Upright(origin.Xmp)));
     }
+
+    /// <summary>
+    /// XMP can carry its own orientation, which would make other viewers rotate the picture twice.
+    /// Only that number is changed. Latin-1 maps every byte to one character, so the rest stays as it was.
+    /// </summary>
+    private static byte[] Upright(byte[] xmp) =>
+        Encoding.Latin1.GetBytes(XmpOrientation().Replace(Encoding.Latin1.GetString(xmp), "${start}1"));
+
+    // Either an attribute, tiff:Orientation="6", or an element, <tiff:Orientation>6</tiff:Orientation>
+    [GeneratedRegex("""(?<start>\btiff:Orientation\s*=\s*["']\s*|<tiff:Orientation\b[^>]*>\s*)\d+""")]
+    private static partial Regex XmpOrientation();
 
     /// <summary>True when saving over this file would throw away colour depth, because editing happens in 8 bits.</summary>
     public static bool IsHighBitDepth(string path)

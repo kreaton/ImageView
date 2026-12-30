@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using KreatonView.Core;
@@ -75,6 +76,32 @@ public class CoreTests
         doc.Undo();
         doc.Replace(Picture(2), Matrix.Identity);
         Assert.False(doc.CanRedo);
+    }
+
+    [Fact]
+    public void A_file_changed_by_another_program_is_noticed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"kreatonview-{Guid.NewGuid():N}.png");
+        try
+        {
+            var options = new SaveOptions(ImageFormats.ForPath(path)!, 90, true);
+            ImageService.Save(Picture(4), path, options, null);
+            var loaded = ImageService.Load(path);
+            var doc = new EditorDocument(loaded.Bitmap, loaded);
+            Assert.False(doc.IsChangedOnDisk(path));
+
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1)); // same size, other time
+            Assert.True(doc.IsChangedOnDisk(path));
+
+            ImageService.Save(doc.Bitmap, path, options, loaded);
+            doc.Stamp = FileStamp.Of(path);
+            Assert.False(doc.IsChangedOnDisk(path)); // our own save is not a change
+
+            File.Delete(path);
+            Assert.False(doc.IsChangedOnDisk(path)); // nothing left to overwrite
+            Assert.False(new EditorDocument(Picture(4), null).IsChangedOnDisk(path));
+        }
+        finally { File.Delete(path); }
     }
 
     [Fact]
