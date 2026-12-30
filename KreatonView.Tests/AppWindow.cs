@@ -81,6 +81,7 @@ public sealed class AppWindow : IDisposable
     public EditorDocument? Document => Get(() => (EditorDocument?)Field("_doc"));
     public string? CurrentPath => Get(() => (string?)Field("_path"));
     public Controls.ImageCanvas Canvas => (Controls.ImageCanvas)Field("View")!;
+    public void SetBusy(bool busy) => Do(() => SetField("_busy", busy));
     private FolderBrowser Folder => (FolderBrowser)Field("_folder")!;
     public string[] Files => Get(() => Folder.Items.Select(i => i.Name).ToArray());
 
@@ -159,6 +160,7 @@ public sealed class AppWindow : IDisposable
         Do(() =>
         {
             Folder.Dispose();
+            SetField("_busy", false);
             SetField("_doc", null);
             typeof(MainWindow).GetMethod("ShowAsync", Members)!.Invoke(Window, [null, 0]);
             App.Settings.RecentFolders.Clear();

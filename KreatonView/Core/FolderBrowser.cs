@@ -23,6 +23,9 @@ public sealed class FolderBrowser : IDisposable
         ChangedOnDisk?.Invoke();
     };
 
+    /// <summary>Raises <see cref="ChangedOnDisk"/> again in a moment, for when the change could not be handled now.</summary>
+    public void CheckAgain() => _refresh.Start();
+
     public void Open(string folder)
     {
         Folder = Path.GetFullPath(folder);

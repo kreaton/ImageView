@@ -88,6 +88,18 @@ public sealed class WindowTests : IDisposable
     }
 
     [Fact]
+    public void A_file_added_while_the_app_is_busy_is_listed_afterwards()
+    {
+        OpenSecondOfThree();
+        _app.SetBusy(true);
+        _pictures.Add("d.png");
+        Thread.Sleep(1000); // longer than the app waits before it looks at the folder
+        Assert.DoesNotContain("d.png", _app.Files);
+        _app.SetBusy(false);
+        _app.WaitFor(() => _app.Files.Contains("d.png"), "the new file in the list");
+    }
+
+    [Fact]
     public void An_edited_picture_stays_open_when_its_file_disappears()
     {
         OpenSecondOfThree();
@@ -431,6 +443,27 @@ public sealed class WindowTests : IDisposable
         Assert.Empty(doc.Layer);
         Drag(new Point(200, 200));
         Assert.Equal(clickAdds, doc.Layer.Count);
+    }
+
+    [Fact]
+    public void Mouse_events_reach_the_tool_and_hold_the_mouse_until_released()
+    {
+        var doc = OpenForMouse(CanvasTool.Pen);
+        _app.Do(() =>
+        {
+            System.Windows.Input.MouseButtonEventArgs Send(RoutedEvent routed)
+            {
+                var e = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = routed };
+                _app.Canvas.RaiseEvent(e);
+                return e;
+            }
+
+            Assert.True(Send(UIElement.MouseDownEvent).Handled);
+            Assert.True(_app.Canvas.IsMouseCaptured);
+            Assert.True(Send(UIElement.MouseUpEvent).Handled);
+            Assert.False(_app.Canvas.IsMouseCaptured);
+        });
+        Assert.Single(doc.Layer);
     }
 
     [Theory]

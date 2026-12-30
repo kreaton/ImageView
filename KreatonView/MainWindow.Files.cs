@@ -210,7 +210,12 @@ public partial class MainWindow
 
     private void OnFolderChangedOnDisk()
     {
-        if (_busy) return;
+        if (_busy)
+        {
+            _folder.CheckAgain();
+            return;
+        }
+
         _folder.Refresh();
         SetList();
         UpdateUi();
