@@ -124,6 +124,14 @@ public sealed class AppWindow : IDisposable
         }
     }
 
+    /// <summary>Waits for a dialog and works with it, without closing it.</summary>
+    public T Look<T>(string title, Func<Window, T> read)
+    {
+        Window? dialog = null;
+        WaitFor(() => (dialog = Dialogs().LastOrDefault(d => d.Title == title)) is { IsLoaded: true }, $"the dialog “{title}”");
+        return Get(() => read(dialog!));
+    }
+
     /// <summary>Waits for a dialog, fills in a text box if asked, and presses a button. Returns the text of the dialog.</summary>
     public string Answer(string title, string button, string? box = null, string? text = null)
     {
