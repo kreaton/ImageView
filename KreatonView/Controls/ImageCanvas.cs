@@ -410,24 +410,29 @@ public sealed class ImageCanvas : FrameworkElement
     {
         base.OnMouseDown(e);
         Focus();
-        if (_doc == null || _drag != Drag.None) return;
-        var view = e.GetPosition(this);
+        if (Press(e.GetPosition(this), e.ChangedButton, e.ClickCount)) e.Handled = true;
+        if (_drag != Drag.None) CaptureMouse();
+    }
+
+    /// <summary>A mouse button went down at a point in this control. Returns true if a tool used it.</summary>
+    public bool Press(Point view, MouseButton button, int clicks)
+    {
+        if (_doc == null || _drag != Drag.None) return false;
         var p = ToImage(view);
 
-        if (e.ChangedButton == MouseButton.Middle)
+        if (button == MouseButton.Middle)
         {
             StartPan(view);
-            return;
+            return false;
         }
 
-        if (e.ChangedButton != MouseButton.Left) return;
-        e.Handled = true;
+        if (button != MouseButton.Left) return false;
         _dragStart = view;
         _lastImagePoint = p;
         _moved = false;
 
-        if (_tool == CanvasTool.Crop) CropDown(view, p, e.ClickCount);
-        else if (_tool == CanvasTool.Select) SelectDown(view, p, e.ClickCount);
+        if (_tool == CanvasTool.Crop) CropDown(view, p, clicks);
+        else if (_tool == CanvasTool.Select) SelectDown(view, p, clicks);
         else if (_tool == CanvasTool.Text)
         {
             if (!_doc.LayerVisible) _doc.LayerVisible = true;
@@ -449,6 +454,8 @@ public sealed class ImageCanvas : FrameworkElement
             };
             Begin(Drag.Draw);
         }
+
+        return true;
     }
 
     private void SelectDown(Point view, Point p, int clicks)
@@ -519,14 +526,18 @@ public sealed class ImageCanvas : FrameworkElement
     {
         _drag = drag;
         _before = drag is Drag.Move or Drag.Handle or Drag.Draw ? _doc!.Capture() : null;
-        CaptureMouse();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        MoveTo(e.GetPosition(this), (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+    }
+
+    /// <summary>The mouse moved to a point in this control, with or without a drag going on.</summary>
+    public void MoveTo(Point view, bool shift)
+    {
         if (_doc == null) return;
-        var view = e.GetPosition(this);
         var p = ToImage(view);
         if (_drag == Drag.None)
         {
@@ -537,7 +548,6 @@ public sealed class ImageCanvas : FrameworkElement
         // A click should not nudge things by a pixel.
         if (!_moved && (view - _dragStart).Length < 3) return;
         _moved = true;
-        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
 
         switch (_drag)
         {
@@ -606,7 +616,8 @@ public sealed class ImageCanvas : FrameworkElement
         if (_drag != Drag.None) FinishDrag();
     }
 
-    private void FinishDrag()
+    /// <summary>The mouse button was released: keeps what was drawn, moved or cropped.</summary>
+    public void FinishDrag()
     {
         var drag = _drag;
         var before = _before;
