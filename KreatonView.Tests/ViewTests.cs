@@ -169,7 +169,7 @@ public sealed class ViewTests : IDisposable
                 var theme = Theme(name);
                 Assert.Equal(ColorOf(theme, "Frame"), ((SolidColorBrush)_app.Part<Grid>("Root").Background).Color);
                 Assert.Equal(ColorOf(theme, "Island"), ((SolidColorBrush)_app.Part<Border>("FilesIsland").Background).Color);
-                Assert.Equal(ColorOf(theme, "Text"), ((SolidColorBrush)_app.Part<TextBlock>("FolderName").Foreground).Color);
+                Assert.Equal(ColorOf(theme, "Text"), ((SolidColorBrush)_app.Part<TextBlock>("TabText").Foreground).Color);
                 Assert.Equal(2, Application.Current.Resources.MergedDictionaries.Count); // swapped, not piled up
             });
         }

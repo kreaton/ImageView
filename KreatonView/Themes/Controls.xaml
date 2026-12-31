@@ -5,6 +5,12 @@
     <FontFamily x:Key="UiFont">Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
     <BooleanToVisibilityConverter x:Key="Visible" />
 
+    <!-- The colours of the app icon -->
+    <LinearGradientBrush x:Key="IconShade" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#3574F0" />
+        <GradientStop Color="#8B4DF0" Offset="1" />
+    </LinearGradientBrush>
+
     <!-- Icon buttons -->
     <Style x:Key="IconButton" TargetType="ButtonBase">
         <Setter Property="Width" Value="30" />
@@ -428,6 +434,7 @@
         <Style.Triggers>
             <Trigger Property="Role" Value="TopLevelHeader">
                 <Setter Property="Template" Value="{StaticResource MenuTitle}" />
+                <Setter Property="Foreground" Value="White" />
             </Trigger>
         </Style.Triggers>
         <Setter Property="Foreground" Value="{DynamicResource Text}" />

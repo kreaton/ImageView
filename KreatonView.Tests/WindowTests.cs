@@ -36,6 +36,28 @@ public sealed class WindowTests : IDisposable
         _app.Open(_b);
     }
 
+    /// <summary>The title bar has the colours of the icon and white text. What drops down from it keeps the colours of the theme.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TitleBarIsWhiteOnTheIconColours(bool dark)
+    {
+        _app.Do(() =>
+        {
+            App.Settings.DarkTheme = dark;
+            App.ApplyTheme();
+        });
+        _app.Do(() =>
+        {
+            Assert.IsType<LinearGradientBrush>(_app.Part<System.Windows.Controls.DockPanel>("TitleBar").Background);
+            var top = (System.Windows.Controls.MenuItem)_app.Part<System.Windows.Controls.Menu>("MainMenu").Items[0];
+            Assert.Equal(Colors.White, ((SolidColorBrush)top.Foreground).Color);
+            Assert.Equal(Colors.White, ((SolidColorBrush)_app.Part<System.Windows.Controls.Button>("CloseButton").Foreground).Color);
+            var item = top.Items.OfType<System.Windows.Controls.MenuItem>().First();
+            Assert.Equal(((SolidColorBrush)Application.Current.Resources["Text"]).Color, ((SolidColorBrush)item.Foreground).Color);
+        });
+    }
+
     private static int WidthOf(string path) => ImageService.Load(path).Bitmap.PixelWidth;
 
     // ---- Browsing -------------------------------------------------------------------------------------

@@ -18,14 +18,14 @@
         </Grid.RowDefinitions>
 
         <!-- Main toolbar -->
-        <DockPanel x:Name="TitleBar" Height="40">
-            <Border Width="20" Height="20" CornerRadius="5" Margin="12,0,6,0" IsHitTestVisible="False">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#3574F0" />
-                        <GradientStop Color="#8B4DF0" Offset="1" />
-                    </LinearGradientBrush>
-                </Border.Background>
+        <DockPanel x:Name="TitleBar" Height="40" Background="{StaticResource IconShade}">
+            <!-- White on the coloured bar, in both themes. Text and Muted are left alone, because the menus that drop down use them. -->
+            <DockPanel.Resources>
+                <SolidColorBrush x:Key="Glyph" Color="White" />
+                <SolidColorBrush x:Key="Hover" Color="#33FFFFFF" />
+                <SolidColorBrush x:Key="Pressed" Color="#4DFFFFFF" />
+            </DockPanel.Resources>
+            <Border Width="22" Height="22" CornerRadius="6" Margin="11,0,5,0" IsHitTestVisible="False" Background="{StaticResource IconShade}" BorderBrush="#B3FFFFFF" BorderThickness="1">
                 <TextBlock Text="KV" Foreground="White" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <Menu x:Name="MainMenu" VerticalAlignment="Center" />
@@ -37,27 +37,27 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,10,0">
                 <Button Style="{StaticResource IconButton}" Tag="undo" />
                 <Button Style="{StaticResource IconButton}" Tag="redo" />
-                <Rectangle Width="1" Height="18" Margin="6,0" Fill="{DynamicResource ControlLine}" />
+                <Rectangle Width="1" Height="18" Margin="6,0" Fill="#66FFFFFF" />
                 <!-- Hidden in a narrow window; the Image menu has them too -->
                 <StackPanel x:Name="TurnButtons" Orientation="Horizontal">
                     <Button Style="{StaticResource IconButton}" Tag="rotateLeft" />
                     <Button Style="{StaticResource IconButton}" Tag="rotateRight" />
                     <Button Style="{StaticResource IconButton}" Tag="flipH" />
                     <Button Style="{StaticResource IconButton}" Tag="resize" />
-                    <Rectangle Width="1" Height="18" Margin="6,0" Fill="{DynamicResource ControlLine}" />
+                    <Rectangle Width="1" Height="18" Margin="6,0" Fill="#66FFFFFF" />
                 </StackPanel>
                 <Button Style="{StaticResource IconButton}" Tag="copyTo" />
                 <Button Style="{StaticResource IconButton}" Tag="moveTo" />
                 <Button Style="{StaticResource IconButton}" Tag="delete" />
-                <Rectangle Width="1" Height="18" Margin="6,0" Fill="{DynamicResource ControlLine}" />
+                <Rectangle Width="1" Height="18" Margin="6,0" Fill="#66FFFFFF" />
                 <Button Style="{StaticResource IconButton}" Tag="save" />
             </StackPanel>
 
             <!-- Last, so it gets the room that is left and its name is shortened when that is little -->
             <Button x:Name="FolderButton" Style="{StaticResource IconButton}" Width="Auto" HorizontalAlignment="Left" Margin="8,0" ToolTip="Recent folders" Click="OnFolderClick">
                 <DockPanel Margin="8,0">
-                    <c:Icon DockPanel.Dock="Right" Kind="down" Size="12" Foreground="{DynamicResource Muted}" />
-                    <TextBlock x:Name="FolderName" Text="KreatonView" FontWeight="SemiBold" Foreground="{DynamicResource Text}" Margin="0,0,4,0" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <c:Icon DockPanel.Dock="Right" Kind="down" Size="12" Foreground="White" />
+                    <TextBlock x:Name="FolderName" Text="KreatonView" FontWeight="SemiBold" Foreground="White" Margin="0,0,4,0" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </DockPanel>
             </Button>
         </DockPanel>
