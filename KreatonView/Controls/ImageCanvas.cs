@@ -280,7 +280,15 @@ public sealed class ImageCanvas : FrameworkElement
             }
         }
 
-        foreach (var h in Selected.Handles) DrawHandle(dc, m.Transform(h), accent);
+        var handles = Selected.Handles;
+        for (var i = 0; i < handles.Length; i++)
+        {
+            if (IsBendHandle(i))
+            {
+                if (HasRoomToBend(handles, m)) dc.DrawEllipse(Brushes.White, new Pen(accent, 1.5), m.Transform(handles[i]), HandleSize / 2, HandleSize / 2);
+            }
+            else DrawHandle(dc, m.Transform(handles[i]), accent);
+        }
     }
 
     /// <summary>
@@ -573,9 +581,18 @@ public sealed class ImageCanvas : FrameworkElement
         var m = Selected.Transform * ViewMatrix;
         var handles = Selected.Handles;
         for (var i = 0; i < handles.Length; i++)
-            if ((m.Transform(handles[i]) - view).Length <= HandleSize)
+            if ((m.Transform(handles[i]) - view).Length <= HandleSize && (!IsBendHandle(i) || HasRoomToBend(handles, m)))
                 return i;
         return RotateHandle() is { } turn && (turn.Handle - view).Length <= HandleSize + 2 ? -1 : null;
+    }
+
+    private bool IsBendHandle(int index) => index == Annotation.BendHandle && Selected!.CanBend;
+
+    /// <summary>On a short line the round handle would leave nothing to move the line by.</summary>
+    private static bool HasRoomToBend(Point[] handles, Matrix m)
+    {
+        var middle = m.Transform(handles[Annotation.BendHandle]);
+        return Math.Max((m.Transform(handles[0]) - middle).Length, (m.Transform(handles[1]) - middle).Length) >= HandleSize * 3;
     }
 
     private bool GrabHandle(Point view)
@@ -677,7 +694,9 @@ public sealed class ImageCanvas : FrameworkElement
                 Redraw();
                 break;
             case Drag.Handle:
-                Selected!.MoveHandle(_handle, Selected.ToLocal(p));
+                // Close to straight means straight, which is hard to hit by hand
+                var size = Math.Sqrt(Math.Abs(Selected!.Transform.Determinant)) * Scale;
+                Selected.MoveHandle(_handle, Selected.ToLocal(p), size > 0 ? 4 / size : 0);
                 Redraw();
                 break;
             case Drag.Rotate:

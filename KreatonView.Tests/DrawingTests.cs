@@ -191,6 +191,54 @@ public class DrawingTests
         Shape(ShapeKind.BlockArrow, 10, 10, 10, 10).HitTest(new Point(1, 1), 1); // no length, no trouble
     }
 
+    [Theory]
+    [InlineData(ShapeKind.Line)]
+    [InlineData(ShapeKind.Arrow)]
+    public void The_middle_handle_bends_a_line_and_back(ShapeKind kind)
+    {
+        var line = Shape(kind, 10, 80, 90, 80);
+        var straight = Pictures.Pixels(Draw(line.Clone()).Flatten());
+        line.MoveHandle(Annotation.BendHandle, new Point(50, 30), 2);
+        Assert.Equal(new Point(50, 30), line.Handles[Annotation.BendHandle]);
+        Assert.Equal((new Point(10, 80), new Point(90, 80)), (line.A, line.B));
+
+        var picture = Draw(line.Clone()).Flatten(); // undo and drawing use copies
+        Assert.Equal(Red, Pictures.Pixel(picture, 50, 30));
+        Assert.Equal(White, Pictures.Pixel(picture, 50, 80));
+        Assert.True(line.HitTest(new Point(50, 30), 1));
+        Assert.False(line.HitTest(new Point(50, 80), 1));
+        Assert.False(line.HitTest(new Point(50, 50), 1)); // the inside of the curve is not filled
+
+        line.MoveHandle(Annotation.BendHandle, new Point(60, 81), 2);
+        Assert.Equal(default, line.Bend);
+        Assert.Equal(straight, Pictures.Pixels(Draw(line).Flatten()));
+    }
+
+    [Fact]
+    public void A_bent_line_keeps_its_form_when_an_end_moves()
+    {
+        var line = Shape(ShapeKind.Line, 0, 0, 10, 0);
+        line.MoveHandle(Annotation.BendHandle, new Point(5, 4));
+        line.MoveHandle(1, new Point(0, 20)); // twice as long and a quarter turn
+        Assert.True((line.Handles[Annotation.BendHandle] - new Point(-8, 10)).Length < 1e-9);
+    }
+
+    [Fact]
+    public void The_head_of_a_bent_arrow_follows_the_curve()
+    {
+        var arrow = Shape(ShapeKind.Arrow, 10, 80, 90, 80);
+        arrow.MoveHandle(Annotation.BendHandle, new Point(50, 30));
+        // It comes down steeply at the tip, so the head lies above it and not to its left.
+        Assert.True(arrow.HitTest(new Point(82, 67), 0.5));
+        Assert.False(arrow.HitTest(new Point(74, 80), 0.5));
+        foreach (var (x, y) in new[] { (10.0, 80.0), (10.5, 80), (11, 80) }) // short ones are no trouble
+        {
+            var tiny = Shape(ShapeKind.Arrow, 10, 80, x, y);
+            tiny.Bend = new Vector(0.2, 3);
+            Draw(tiny).Flatten();
+        }
+    }
+
     private static Annotation Picture(ImageSource picture, double x, double y, double width, double height) =>
         new() { Kind = ShapeKind.Picture, Picture = picture, A = new Point(x, y), B = new Point(x + width, y + height) };
 

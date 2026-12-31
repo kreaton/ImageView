@@ -24,6 +24,11 @@ public sealed class Annotation
     public Color? Fill { get; set; }
     /// <summary>How wide the head of a block arrow is; 0 lets it follow the length.</summary>
     public double Breadth { get; set; }
+    /// <summary>
+    /// Where a line or arrow bends to: how far its middle is from the straight line, along it (X) and to the side (Y),
+    /// as a part of its length. That way the curve keeps its form when an end is dragged.
+    /// </summary>
+    public Vector Bend { get; set; }
     /// <summary>A pasted picture or an emoji. Frozen, so copies of the shape share it.</summary>
     public ImageSource? Picture { get; init; }
     public string Text { get; set; } = "";
@@ -32,13 +37,15 @@ public sealed class Annotation
 
     public bool IsLine => Kind is ShapeKind.Line or ShapeKind.Arrow or ShapeKind.BlockArrow;
     public bool CanFill => HasFill(Kind);
+    public bool CanBend => Kind is ShapeKind.Line or ShapeKind.Arrow;
+    private bool IsBent => CanBend && Bend != default && A != B;
 
     public static bool HasFill(ShapeKind? kind) => kind is ShapeKind.Rectangle or ShapeKind.Ellipse or ShapeKind.BlockArrow;
 
     public Annotation Clone() => new()
     {
         Kind = Kind, A = A, B = B, Points = [.. Points], Color = Color, Thickness = Thickness,
-        Fill = Fill, Breadth = Breadth, Picture = Picture, Text = Text, FontSize = FontSize, Transform = Transform
+        Fill = Fill, Breadth = Breadth, Bend = Bend, Picture = Picture, Text = Text, FontSize = FontSize, Transform = Transform
     };
 
     public void Append(Matrix m)
@@ -82,14 +89,22 @@ public sealed class Annotation
     /// <summary>Draggable points in local coordinates.</summary>
     public Point[] Handles => Kind switch
     {
-        ShapeKind.Line or ShapeKind.Arrow => [A, B],
+        ShapeKind.Line or ShapeKind.Arrow => [A, B, Middle],
         ShapeKind.BlockArrow => [A, B, BlockArrowPoints()[2]],
         ShapeKind.Rectangle or ShapeKind.Ellipse or ShapeKind.Picture => [A, new Point(B.X, A.Y), B, new Point(A.X, B.Y)],
         ShapeKind.Text => [LocalBounds.BottomRight],
         _ => []
     };
 
-    public void MoveHandle(int index, Point local)
+    /// <summary>The number of the handle that bends a line or arrow.</summary>
+    public const int BendHandle = 2;
+
+    /// <summary>The point halfway a line or arrow, on the curve if it is bent.</summary>
+    private Point Middle => A + (B - A) / 2 + (B - A) * Bend.X + Side * Bend.Y;
+    private Vector Side => new(A.Y - B.Y, B.X - A.X);
+
+    /// <summary>Moves a handle. A line that is bent less than <paramref name="straight"/> becomes straight.</summary>
+    public void MoveHandle(int index, Point local, double straight = 0)
     {
         if (Kind == ShapeKind.Text)
         {
@@ -103,6 +118,7 @@ public sealed class Annotation
         {
             if (index == 0) A = local;
             else if (index == 1) B = local;
+            else if (CanBend) BendTo(local, straight);
             else if ((B - A).Length > 0.01) Breadth = Math.Max(1, 2 * Math.Abs(Vector.CrossProduct(B - A, local - A)) / (B - A).Length);
             return;
         }
@@ -120,6 +136,15 @@ public sealed class Annotation
             case 2: B = local; break;
             case 3: A = new Point(local.X, A.Y); B = new Point(B.X, local.Y); break;
         }
+    }
+
+    private void BendTo(Point middle, double straight)
+    {
+        var along = B - A;
+        if (along.Length < 0.01) return;
+        var offset = middle - (A + along / 2);
+        var aside = offset * Side / along.Length;
+        Bend = Math.Abs(aside) <= straight ? default : new Vector(offset * along, offset * Side) / along.LengthSquared;
     }
 
     /// <summary>A picture keeps its proportions; the corner opposite the dragged one stays.</summary>
@@ -176,7 +201,7 @@ public sealed class Annotation
         {
             case ShapeKind.Rectangle: return new RectangleGeometry(new Rect(A, B));
             case ShapeKind.Ellipse: return new EllipseGeometry(new Rect(A, B));
-            case ShapeKind.Line: return new LineGeometry(A, B);
+            case ShapeKind.Line: return IsBent ? Curve(1) : new LineGeometry(A, B);
             case ShapeKind.Arrow: return ArrowGeometry();
             case ShapeKind.BlockArrow: return BlockArrowGeometry();
         }
@@ -196,8 +221,65 @@ public sealed class Annotation
         return g;
     }
 
+    /// <summary>The control point that makes the curve pass through <see cref="Middle"/>.</summary>
+    private Point Control => Middle + (Middle - (A + (B - A) / 2));
+
+    private static Point Between(Point a, Point b, double t) => a + (b - a) * t;
+    private Point OnCurve(double t) => Between(Between(A, Control, t), Between(Control, B, t), t);
+
+    /// <summary>The bent line from its start up to <paramref name="t"/>, where 1 is its end.</summary>
+    private Geometry Curve(double t)
+    {
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        AddCurve(c, t);
+        return g;
+    }
+
+    private void AddCurve(StreamGeometryContext c, double t)
+    {
+        c.BeginFigure(A, false, false);
+        c.QuadraticBezierTo(Between(A, Control, t), OnCurve(t), true, false);
+    }
+
+    /// <summary>An arrow whose head follows the end of the curve: the base of the head lies on it.</summary>
+    private Geometry BentArrowGeometry()
+    {
+        const int Steps = 200;
+        double t = 1, neckAt = 1, head = 0;
+        // Back from the tip until there is room for the head, or else as far away as the curve gets
+        for (var i = Steps - 1; i >= 0 && head < Thickness * 4; i--)
+        {
+            t = (double)i / Steps;
+            var distance = (B - OnCurve(t)).Length;
+            if (distance > head) (head, neckAt) = (distance, t);
+        }
+
+        if (head > Thickness * 4)
+        {
+            // The last step went a little too far
+            double near = neckAt + 1.0 / Steps, far = neckAt;
+            for (var i = 0; i < 20; i++)
+            {
+                neckAt = (near + far) / 2;
+                if ((B - OnCurve(neckAt)).Length > Thickness * 4) far = neckAt;
+                else near = neckAt;
+            }
+        }
+
+        var neck = OnCurve(neckAt);
+        var side = new Vector(neck.Y - B.Y, B.X - neck.X) * 0.55;
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        AddCurve(c, neckAt);
+        c.BeginFigure(B, true, true);
+        c.PolyLineTo([neck + side, neck - side], true, true);
+        return g;
+    }
+
     private Geometry ArrowGeometry()
     {
+        if (IsBent) return BentArrowGeometry();
         var dir = B - A;
         var length = dir.Length;
         if (length < 0.01) return new LineGeometry(A, B);

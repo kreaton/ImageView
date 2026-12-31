@@ -31,7 +31,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 
 - Browse a folder with the arrow keys, sorted as in Explorer, and move, copy, rename or delete files as you go
 - Crop, rotate by a quarter turn or any angle, flip and resize
-- Draw rectangles, ellipses, lines, arrows, pen and highlighter strokes, text and emoji. Rectangles, ellipses and block arrows can have a fill in another colour than the border. All of it stays movable on a layer of its own until you go to another file; saving writes it into the picture
+- Draw rectangles, ellipses, straight or curved lines and arrows, pen and highlighter strokes, text and emoji. Rectangles, ellipses and block arrows can have a fill in another colour than the border. All of it stays movable on a layer of its own until you go to another file; saving writes it into the picture
 - Undo and redo
 - Image info from EXIF, with a link to the place on a map and a button that sets the date of the file to the date the picture was taken
 - Copy a picture, and paste one from the clipboard as a new image or into the open one, where you can move and resize it
@@ -69,7 +69,7 @@ F1 lists every shortcut. The most used:
 
 The mouse wheel zooms, dragging pans, and a double-click switches between fit and 100%. Hold Shift while drawing for squares, circles and 45° lines. Click to place an emoji, or drag to choose its size.
 
-What you draw is selected right away: drag it to move it, drag a corner to resize it, and drag the round handle to turn it (with Shift in steps of 15°). Lines and arrows turn by their ends. To select something else, press Q and click it.
+What you draw is selected right away: drag it to move it, drag a corner to resize it, and drag the round handle to turn it (with Shift in steps of 15°). Lines and arrows turn by their ends, and the round handle in the middle bends them into a curve; drag it back to the middle to make them straight again. To select something else, press Q and click it.
 
 ## Good to know
 

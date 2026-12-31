@@ -535,7 +535,8 @@ public sealed class WindowTests : IDisposable
         var before = Corner();
         var middle = new Point(1500, 1000);
         Drag(middle, middle + new Vector(-60, 30));
-        Assert.InRange((Corner() - before - new Vector(-60, 30)).Length, 0, 1);
+        var moved = _app.Get(() => _app.Canvas.ViewMatrix.Transform(new Vector(-60, 30))); // less on a screen with scaling
+        Assert.InRange((Corner() - before - moved).Length, 0, 1);
         Drag(middle, middle + new Vector(9000, 9000));
         Assert.Equal(new Point(0, 0), Corner());
         Assert.False(_app.Document!.IsDirty);
@@ -651,6 +652,32 @@ public sealed class WindowTests : IDisposable
         Assert.Same(doc.Layer[0], _app.Get(() => _app.Canvas.Selected));
         Drag(new Point(380, 280));
         Assert.Null(_app.Get(() => _app.Canvas.Selected));
+    }
+
+    [Fact]
+    public void Dragging_the_middle_of_a_selected_line_bends_it_in_one_undo_step()
+    {
+        var doc = OpenForMouse(CanvasTool.Arrow);
+        Drag(new Point(100, 200), new Point(300, 200));
+        Drag(new Point(200, 200), new Point(200, 120));
+        Near(new Point(200, 120), Assert.Single(doc.Layer).Handles[Annotation.BendHandle]);
+        Drag(new Point(200, 120), new Point(210, 197)); // close to straight
+        Assert.Equal(default, doc.Layer[0].Bend);
+        _app.Do(doc.Undo);
+        Near(new Point(200, 120), doc.Layer[0].Handles[Annotation.BendHandle]);
+        _app.Do(doc.Undo);
+        Assert.Equal(default, Assert.Single(doc.Layer).Bend);
+    }
+
+    [Fact]
+    public void A_short_line_is_moved_by_its_middle()
+    {
+        var doc = OpenForMouse(CanvasTool.Line);
+        Drag(new Point(100, 100), new Point(130, 100));
+        Drag(new Point(115, 100), new Point(115, 150));
+        var line = Assert.Single(doc.Layer);
+        Assert.Equal(default, line.Bend);
+        Near(new Point(100, 150), line.Transform.Transform(line.A));
     }
 
     [Fact]

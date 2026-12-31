@@ -55,6 +55,8 @@ public sealed class AppWindow : IDisposable
                 App.Settings.Maximized = false;
                 (App.Settings.Width, App.Settings.Height) = (1000, 700);
                 (App.Settings.ShowFiles, App.Settings.ShowInfo, App.Settings.DarkTheme) = (true, false, true);
+                var usual = new AppSettings();
+                (App.Settings.DrawColor, App.Settings.FillColor, App.Settings.DrawSize, App.Settings.TextSize) = (usual.DrawColor, usual.FillColor, usual.DrawSize, usual.TextSize);
                 Window = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
                 KeepOutOfSight(new WindowInteropHelper(Window).EnsureHandle());
                 Window.Show();
