@@ -86,7 +86,7 @@ What you draw is selected right away: drag it to move it, drag a corner to resiz
 - The app takes a file or folder as its argument, so it works with **Open with** in Explorer.
 - It doesn't change which program opens your pictures unless you ask it to. **File > Default Image Formats…** lists the formats, with the app that opens each one now. Tick the ones you want and click Apply. If another app already opens a format, Windows wants you to confirm: its Settings page opens, where you click each file type and choose Image View. Unticking a format takes Image View off the list again, and Windows then asks which app to use.
 - Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data or a description, and formats that cannot be written. It also asks first when another program has changed the file since you opened it.
-- Adjust, red eye and background removal are the same as in [Image Crop](https://github.com/kreaton/ImageCrop). They change the picture when you click **Apply** or press Enter; Esc cancels. Everything happens on your PC.
+- Adjust, red eye and background removal change the picture when you click **Apply** or press Enter; Esc cancels. Everything happens on your PC.
 - The first **Remove Background** on a picture takes a moment, while the model looks at all of it. Each click after that is quick. Save the result as PNG or WebP: a JPEG can't be transparent, so Ctrl+S on one opens Save As.
 - Red eyes are found in faces that look more or less at the camera. Click the eyes in other faces, and zoom in first if they are small.
 - EXIF, IPTC and XMP are kept when saving JPEG, PNG and WebP. TIFF, BMP and GIF are saved without them.
