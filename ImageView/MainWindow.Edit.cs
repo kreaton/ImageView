@@ -82,6 +82,7 @@ public partial class MainWindow
     private void SetTool(CanvasTool tool)
     {
         CommitTextEdit();
+        EndPhotoTool();
         View.Tool = tool;
         CropBar.Visibility = tool == CanvasTool.Crop ? Visibility.Visible : Visibility.Collapsed;
         if (tool == CanvasTool.Crop) AspectBox.SelectedIndex = 0;
@@ -197,7 +198,7 @@ public partial class MainWindow
         var selected = View.Selected;
         ShapeKind? kind = selected?.Kind ?? View.Tool switch
         {
-            CanvasTool.Select or CanvasTool.Crop => null,
+            CanvasTool.Select or CanvasTool.Crop or CanvasTool.Adjust or CanvasTool.RedEye or CanvasTool.Cutout => null,
             CanvasTool.Emoji => ShapeKind.Picture,
             var tool => Enum.Parse<ShapeKind>(tool.ToString())
         };
@@ -377,6 +378,8 @@ public partial class MainWindow
         {
             if (format == null)
                 reason = $"{Path.GetExtension(_path).TrimStart('.').ToUpperInvariant()} files can be viewed but not written. Choose another format; the original stays as it is.";
+            else if (doc.CutOut && !format.HasAlpha)
+                reason = $"The background is transparent now, which {format.Name} files cannot be. Choose PNG or WebP to keep it that way; the original stays as it is.";
             else if (doc.Source is { FrameCount: > 1 })
                 reason = "This file has several pages. Only the current page will be saved, so choose a new name to keep the others.";
             else if (ImageService.IsHighBitDepth(_path))

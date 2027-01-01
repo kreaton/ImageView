@@ -7,20 +7,21 @@ using ImageView.Drawing;
 
 namespace ImageView.Controls;
 
-public enum CanvasTool { Select, Crop, Rectangle, Ellipse, Line, Arrow, Pen, Marker, Text, BlockArrow, Emoji }
+public enum CanvasTool { Select, Crop, Rectangle, Ellipse, Line, Arrow, Pen, Marker, Text, BlockArrow, Emoji, Adjust, RedEye, Cutout }
 
 /// <summary>Shows the document and handles zooming, panning, cropping and drawing.</summary>
 public sealed class ImageCanvas : FrameworkElement
 {
     private const double MinZoom = 0.01, MaxZoom = 40, HandleSize = 8, RotateDistance = 26;
 
-    private enum Drag { None, Pan, Move, Handle, Rotate, Draw, CropMove, CropHandle }
+    private enum Drag { None, Pan, Move, Handle, Rotate, Draw, CropMove, CropHandle, Box }
 
     private readonly DrawingVisual _back = new(), _image = new(), _layer = new(), _overlay = new();
     private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromMilliseconds(140) };
 
     private EditorDocument? _doc;
     private ImageSource? _drawn;
+    private BitmapSource? _preview, _shade;
     private CanvasTool _tool;
     private double _zoom = 1; // device pixels per image pixel
     private Point _origin;
@@ -35,6 +36,7 @@ public sealed class ImageCanvas : FrameworkElement
     private Rect _cropStart;
     private Matrix _transformStart;
     private int _rotateSide;
+    private Point _boxStart;
 
     public ImageCanvas()
     {
@@ -53,6 +55,10 @@ public sealed class ImageCanvas : FrameworkElement
     public event Action? SelectionChanged;
     public event Action? CropChanged;
     public event Action? CropAccepted;
+    /// <summary>A click on a pixel with the red eye or background tool. The flag is true for the right button or Alt.</summary>
+    public event Action<Point, bool>? PixelClicked;
+    /// <summary>A box dragged with the background tool, in image pixels.</summary>
+    public event Action<Rect>? BoxDrawn;
     public event Action<Annotation, bool>? EditText;
     /// <summary>A click next to the text that is being typed.</summary>
     public event Action? EditTextDone;
@@ -98,7 +104,7 @@ public sealed class ImageCanvas : FrameworkElement
 
     private Cursor ToolCursor => _tool switch
     {
-        CanvasTool.Select or CanvasTool.Crop => Cursors.Arrow,
+        CanvasTool.Select or CanvasTool.Crop or CanvasTool.Adjust => Cursors.Arrow,
         CanvasTool.Text => Cursors.IBeam,
         _ => Cursors.Cross
     };
@@ -109,6 +115,7 @@ public sealed class ImageCanvas : FrameworkElement
         EndDrag();
         _doc = doc;
         _drawn = null;
+        _preview = _shade = null;
         _image.RenderOpen().Close(); // clears the old picture even when nothing follows
         Selected = null;
         Hidden = null;
@@ -124,14 +131,31 @@ public sealed class ImageCanvas : FrameworkElement
         if (!ReferenceEquals(_drawn, _doc?.Bitmap))
         {
             _drawn = _doc?.Bitmap;
-            using var dc = _image.RenderOpen();
-            if (_doc != null) dc.DrawImage(_doc.Bitmap, new Rect(0, 0, _doc.Width, _doc.Height));
+            DrawPicture();
             if (_tool == CanvasTool.Crop && _doc != null) CropArea = new Rect(0, 0, _doc.Width, _doc.Height);
         }
 
         DrawLayer();
         if (_fit) ZoomToFit();
         else UpdateView();
+    }
+
+    /// <summary>Shows another picture in place of the document's, of any size but the same shape, and something over it.</summary>
+    public void SetPreview(BitmapSource? preview, BitmapSource? shade)
+    {
+        if (_preview == preview && _shade == shade) return;
+        (_preview, _shade) = (preview, shade);
+        DrawPicture();
+        DrawBack();
+    }
+
+    private void DrawPicture()
+    {
+        using var dc = _image.RenderOpen();
+        if (_doc == null) return;
+        var area = new Rect(0, 0, _doc.Width, _doc.Height);
+        dc.DrawImage(_preview ?? _doc.Bitmap, area);
+        if (_shade != null) dc.DrawImage(_shade, area);
     }
 
     // ---- View -----------------------------------------------------------------------------------------
@@ -207,7 +231,7 @@ public sealed class ImageCanvas : FrameworkElement
     private void DrawBack()
     {
         using var dc = _back.RenderOpen();
-        if (_doc == null || _doc.Bitmap.Format == PixelFormats.Bgr32) return;
+        if (_doc == null || (_preview ?? _doc.Bitmap).Format == PixelFormats.Bgr32) return;
         var tile = new DrawingGroup();
         tile.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), null, new RectangleGeometry(new Rect(0, 0, 16, 16))));
         var dark = new GeometryGroup { Children = { new RectangleGeometry(new Rect(0, 0, 8, 8)), new RectangleGeometry(new Rect(8, 8, 8, 8)) } };
@@ -257,6 +281,14 @@ public sealed class ImageCanvas : FrameworkElement
 
             dc.DrawRectangle(null, new Pen(Brushes.White, 1.5), crop);
             foreach (var (_, _, p) in CropHandles()) DrawHandle(dc, p, accent);
+            return;
+        }
+
+        if (_drag == Drag.Box && _moved)
+        {
+            var box = new Rect(ToView(_boxStart), ToView(_lastImagePoint));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 0x35, 0x74, 0xF0)), new Pen(Brushes.White, 1.5), box);
+            dc.DrawRectangle(null, new Pen(accent, 1.5) { DashStyle = new DashStyle([4, 3], 0) }, box);
             return;
         }
 
@@ -530,6 +562,21 @@ public sealed class ImageCanvas : FrameworkElement
             return false;
         }
 
+        if (_tool is CanvasTool.RedEye or CanvasTool.Cutout && button is MouseButton.Left or MouseButton.Right)
+        {
+            var remove = button == MouseButton.Right || (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+            if (_tool == CanvasTool.Cutout && !remove)
+            {
+                // Becomes a click if the mouse barely moves
+                _dragStart = view;
+                _boxStart = _lastImagePoint = p;
+                _moved = false;
+                Begin(Drag.Box);
+            }
+            else ClickPixel(p, remove);
+            return true;
+        }
+
         if (button != MouseButton.Left) return false;
         if (Hidden != null)
         {
@@ -542,6 +589,7 @@ public sealed class ImageCanvas : FrameworkElement
         _moved = false;
 
         if (_tool == CanvasTool.Crop) CropDown(view, p, clicks);
+        else if (_tool == CanvasTool.Adjust) ZoomOrPan(view, clicks);
         else if (GrabHandle(view)) { }
         else if (_tool != CanvasTool.Select && IsOnSelected(p)) Begin(Drag.Move);
         else if (_tool == CanvasTool.Select) SelectDown(view, p, clicks);
@@ -613,12 +661,19 @@ public sealed class ImageCanvas : FrameworkElement
             if (clicks == 2 && hit.Kind == ShapeKind.Text) EditText?.Invoke(hit, false);
             else Begin(Drag.Move);
         }
-        else if (clicks == 2)
-        {
-            if (_fit) SetZoom(1, view);
-            else ZoomToFit();
-        }
-        else StartPan(view);
+        else ZoomOrPan(view, clicks);
+    }
+
+    private void ZoomOrPan(Point view, int clicks)
+    {
+        if (clicks != 2) StartPan(view);
+        else if (_fit) SetZoom(1, view);
+        else ZoomToFit();
+    }
+
+    private void ClickPixel(Point p, bool remove)
+    {
+        if (p.X >= 0 && p.Y >= 0 && p.X < _doc!.Width && p.Y < _doc.Height) PixelClicked?.Invoke(p, remove);
     }
 
     private void CropDown(Point view, Point p, int clicks)
@@ -725,6 +780,7 @@ public sealed class ImageCanvas : FrameworkElement
         }
 
         _lastImagePoint = p;
+        if (_drag == Drag.Box) DrawOverlay();
     }
 
     /// <summary>Shift: squares and circles for boxes, 45° steps for lines.</summary>
@@ -763,6 +819,17 @@ public sealed class ImageCanvas : FrameworkElement
         var shape = _active;
         EndDrag();
         if (_doc == null) return;
+
+        if (drag == Drag.Box)
+        {
+            DrawOverlay();
+            if (_tool != CanvasTool.Cutout) return;
+            var box = new Rect(_boxStart, _lastImagePoint);
+            box.Intersect(new Rect(0, 0, _doc.Width, _doc.Height));
+            if (!_moved) ClickPixel(_boxStart, false);
+            else if (!box.IsEmpty && box.Width >= 1 && box.Height >= 1) BoxDrawn?.Invoke(box);
+            return;
+        }
 
         if (drag == Drag.Draw && shape != null && (_moved || shape.Kind is ShapeKind.Pen or ShapeKind.Marker or ShapeKind.Picture))
         {

@@ -1,0 +1,78 @@
+<Window x:Class="ImageView.Dialogs.BatchDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Export Files" Style="{StaticResource DialogWindow}" WindowStartupLocation="CenterOwner" UseLayoutRounding="True">
+    <Window.Resources>
+        <!-- Shows which boxes wait for their check box -->
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <StackPanel Width="470">
+        <StackPanel x:Name="Choices">
+            <TextBlock x:Name="Subject" Foreground="{DynamicResource Muted}" Margin="0,0,0,12" />
+            <DockPanel>
+                <TextBlock Text="Folder" Width="60" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Browse…" Margin="10,0,0,0" Click="OnBrowse" />
+                <TextBox x:Name="FolderBox" TextChanged="OnChanged" />
+            </DockPanel>
+            <TextBlock x:Name="FolderNote" Foreground="{DynamicResource Muted}" FontSize="12" Margin="60,4,0,0" />
+
+            <TextBlock Text="Pictures" FontWeight="SemiBold" Margin="0,14,0,4" />
+            <StackPanel Orientation="Horizontal" Height="34">
+                <CheckBox x:Name="ResizeCheck" Content="Resize to" Width="108" VerticalAlignment="Center" Checked="OnChanged" Unchecked="OnChanged" />
+                <TextBox x:Name="PercentBox" Text="50" Width="60" Margin="0,0,8,0" IsEnabled="{Binding IsChecked, ElementName=ResizeCheck}" TextChanged="OnChanged" />
+                <TextBlock Text="% of the original size" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            </StackPanel>
+            <CheckBox x:Name="AdjustCheck" Content="Adjust light and colour automatically" Height="30" Checked="OnChanged" Unchecked="OnChanged" />
+            <CheckBox x:Name="RedEyeCheck" Content="Remove red eyes" Height="30" Checked="OnChanged" Unchecked="OnChanged" />
+
+            <TextBlock Text="File names" FontWeight="SemiBold" Margin="0,14,0,4" />
+            <DockPanel Height="34">
+                <CheckBox x:Name="RenameCheck" Content="Rename to" Width="108" VerticalAlignment="Center" Checked="OnChanged" Unchecked="OnChanged" />
+                <TextBox x:Name="NameBox" IsEnabled="{Binding IsChecked, ElementName=RenameCheck}" TextChanged="OnChanged" />
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Height="34">
+                <CheckBox x:Name="NumberCheck" Content="Number the files from" Width="168" VerticalAlignment="Center" Checked="OnChanged" Unchecked="OnChanged" />
+                <TextBox x:Name="StartBox" Text="1" Width="60" Margin="0,0,12,0" IsEnabled="{Binding IsChecked, ElementName=NumberCheck}" TextChanged="OnChanged" />
+                <TextBlock Text="written as" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                <ComboBox x:Name="DigitsBox" Width="80" Margin="10,0,0,0" SelectedIndex="2" IsEnabled="{Binding IsChecked, ElementName=NumberCheck}" SelectionChanged="OnChanged">
+                    <ComboBoxItem Content="1" />
+                    <ComboBoxItem Content="01" />
+                    <ComboBoxItem Content="001" />
+                    <ComboBoxItem Content="0001" />
+                </ComboBox>
+            </StackPanel>
+            <TextBlock x:Name="NamePreview" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <StackPanel x:Name="Working" Margin="0,16,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="WorkingText" TextTrimming="CharacterEllipsis" />
+            <ProgressBar x:Name="Progress" Height="4" Margin="0,8,0,0" BorderThickness="0" Background="{DynamicResource ControlLine}" Foreground="{DynamicResource Accent}" />
+        </StackPanel>
+
+        <TextBlock x:Name="Error" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="Ok" Content="Export" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="OnOk" />
+            <Button Content="Cancel" Margin="10,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

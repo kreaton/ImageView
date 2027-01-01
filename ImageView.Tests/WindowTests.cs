@@ -58,6 +58,60 @@ public sealed class WindowTests : IDisposable
         });
     }
 
+    // ---- Dragging out of the list ---------------------------------------------------------------------
+
+    private void Mouse(string file, RoutedEvent what) => _app.Do(() =>
+    {
+        var list = _app.Part<System.Windows.Controls.ListBox>("FileList");
+        list.UpdateLayout();
+        var row = (UIElement)list.ItemContainerGenerator.ContainerFromItem(list.Items.Cast<FileItem>().Single(i => i.Path == file));
+        row.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = what });
+    });
+
+    [Fact]
+    public void A_file_in_the_list_opens_when_the_button_is_released()
+    {
+        OpenSecondOfThree();
+        Mouse(_c, System.Windows.Input.Mouse.PreviewMouseDownEvent);
+        Assert.Equal(_b, _app.CurrentPath);
+        Mouse(_c, System.Windows.Input.Mouse.PreviewMouseUpEvent);
+        _app.WaitForPicture(_c);
+
+        // Released on another file than it was pressed on
+        Mouse(_a, System.Windows.Input.Mouse.PreviewMouseDownEvent);
+        Mouse(_b, System.Windows.Input.Mouse.PreviewMouseUpEvent);
+        Assert.Equal(_c, _app.CurrentPath);
+    }
+
+    [Fact]
+    public void Dragging_a_file_offers_a_copy_and_leaves_the_open_picture_alone()
+    {
+        OpenSecondOfThree();
+        _app.Start("flipH");
+        _app.WaitFor(() => _app.Document!.IsDirty, "the edit");
+        var real = _app.Window.StartDrag;
+        string[]? files = null;
+        var allowed = DragDropEffects.None;
+        try
+        {
+            _app.Window.StartDrag = (_, data, effects) =>
+            {
+                (files, allowed) = (data.GetData(DataFormats.FileDrop) as string[], effects);
+                return DragDropEffects.Copy;
+            };
+            _app.Do(() => typeof(MainWindow).GetMethod("DragFile", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(_app.Window, [_c]));
+        }
+        finally
+        {
+            _app.Window.StartDrag = real;
+        }
+
+        Assert.Equal([_c], files!);
+        Assert.Equal(DragDropEffects.Copy | DragDropEffects.Link, allowed);
+        Assert.Equal(_b, _app.CurrentPath);
+        Assert.True(_app.Document!.IsDirty);
+    }
+
     private static int WidthOf(string path) => ImageService.Load(path).Bitmap.PixelWidth;
 
     // ---- Browsing -------------------------------------------------------------------------------------
@@ -221,7 +275,7 @@ public sealed class WindowTests : IDisposable
         _app.Answer("Copy File", "Copy", "FolderBox", _pictures.Folder); // its own folder is refused
         Assert.Contains("already in that folder", _app.Answer("Copy File", "Copy", "FolderBox", target));
         var copy = Path.Combine(target, "b.png");
-        _app.WaitFor(() => File.Exists(copy) && !_app.Window.OwnedWindows.Cast<Window>().Any(), "the copy");
+        _app.WaitFor(() => _app.Part<System.Windows.Controls.TextBlock>("ToastText").Text.Contains(target), "the copy"); // the file is there before it is finished
         Assert.Equal(12, WidthOf(copy));
         Assert.Equal((_b, true), (_app.CurrentPath, _app.Document!.IsDirty));
         Assert.True(File.Exists(_b));

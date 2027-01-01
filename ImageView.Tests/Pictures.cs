@@ -20,6 +20,9 @@ public sealed class Pictures : IDisposable
         }
     }
 
+    /// <summary>A real photo.</summary>
+    public static string Sample(string name) => Path.Combine(AppContext.BaseDirectory, "TestImages", name);
+
     public string PathOf(string name) => Path.Combine(Folder, name);
 
     /// <summary>Writes a picture in one colour. The width tells pictures apart.</summary>

@@ -327,6 +327,29 @@ public static partial class ImageService
         return result;
     }
 
+    /// <summary>The pixels as BGRA, where those of an opaque picture really have an alpha of 255.</summary>
+    public static byte[] GetPixels(BitmapSource source)
+    {
+        if (source.Format != PixelFormats.Bgra32) source = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        var bytes = new byte[source.PixelWidth * 4 * source.PixelHeight];
+        source.CopyPixels(bytes, source.PixelWidth * 4, 0);
+        return bytes;
+    }
+
+    public static BitmapSource FromPixels(byte[] bgra, int width, int height, bool opaque)
+    {
+        var result = BitmapSource.Create(width, height, 96, 96, opaque ? PixelFormats.Bgr32 : PixelFormats.Bgra32, null, bgra, width * 4);
+        result.Freeze();
+        return result;
+    }
+
+    /// <summary>A quick smaller copy, with the given longest side.</summary>
+    public static BitmapSource Shrink(BitmapSource source, int longest)
+    {
+        var scale = (double)longest / Math.Max(source.PixelWidth, source.PixelHeight);
+        return Materialize(new TransformedBitmap(source, new ScaleTransform(scale, scale)));
+    }
+
     /// <summary>Marks the pixels as opaque, for sources whose alpha channel is meaningless.</summary>
     public static BitmapSource DropAlpha(BitmapSource source) =>
         Materialize(new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0));

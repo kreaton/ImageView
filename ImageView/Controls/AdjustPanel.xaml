@@ -1,0 +1,53 @@
+<UserControl x:Class="ImageView.Controls.AdjustPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="270">
+    <UserControl.Resources>
+        <DataTemplate x:Key="SliderRow">
+            <Grid Margin="0,0,0,3" Background="Transparent" ToolTip="{Binding Hint}" PreviewMouseLeftButtonDown="OnRowClicked" MouseLeftButtonDown="OnRowPressed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="78" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="34" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="{Binding Minimum}" Maximum="100" Value="{Binding Value}" IsEnabled="{Binding IsEnabled}"
+                        SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                        VerticalAlignment="Center" Focusable="True" AutomationProperties.Name="{Binding Name}" />
+                <TextBlock Grid.Column="2" Text="{Binding Value, StringFormat=0}" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
+            </Grid>
+        </DataTemplate>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="14,10,6,12">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,8,0">
+            <CheckBox x:Name="OriginalCheck" Content="Show original" Checked="OnOriginalChanged" Unchecked="OnOriginalChanged" />
+            <UniformGrid Columns="2" Margin="0,10,0,0">
+                <Button Content="Apply" Focusable="False" Style="{StaticResource PrimaryButton}" Margin="0,0,4,0" Click="OnApply" />
+                <Button Content="Cancel" Focusable="False" Margin="4,0,0,0" Click="OnCancel" />
+            </UniformGrid>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,8,0">
+                <!-- The buttons never take the focus, so that Enter always means Apply -->
+                <Button x:Name="AutoButton" Focusable="False" Content="Auto improve" Click="OnAuto" HorizontalAlignment="Stretch"
+                        ToolTip="Sets the sliders to what suits this photo. Change them afterwards if you like." />
+                <CheckBox x:Name="BlackAndWhiteCheck" Content="Black &amp; white" Margin="0,10,0,0" Checked="OnBlackAndWhite" Unchecked="OnBlackAndWhite" />
+
+                <TextBlock Text="Light" Style="{StaticResource Heading}" />
+                <ItemsControl x:Name="LightRows" ItemTemplate="{StaticResource SliderRow}" Focusable="False" />
+                <TextBlock Text="Colour" Style="{StaticResource Heading}" />
+                <ItemsControl x:Name="ColourRows" ItemTemplate="{StaticResource SliderRow}" Focusable="False" />
+                <TextBlock Text="Detail" Style="{StaticResource Heading}" />
+                <ItemsControl x:Name="DetailRows" ItemTemplate="{StaticResource SliderRow}" Focusable="False" />
+
+                <Button x:Name="ResetButton" Focusable="False" Content="Reset all" Click="OnReset" Margin="0,12,0,0"
+                        ToolTip="Double-click the name of a slider to reset only that one" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

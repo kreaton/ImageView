@@ -40,16 +40,25 @@ public partial class MainWindow
         RestoreLayout();
         TitleIcon.Source = AboutDialog.LargestIcon();
 
+        _folder.CheckedChanged += OnFileChecked;
         View.ViewChanged += OnViewChanged;
         View.SelectionChanged += UpdateDrawBar;
         View.CropChanged += () => CropText.Text = $"{View.CropPixels.Width} × {View.CropPixels.Height}";
         View.CropAccepted += ApplyCrop;
+        View.PixelClicked += OnPhotoClicked;
+        View.BoxDrawn += OnPhotoBoxDrawn;
+        AdjustPanel.Changed += OnAdjustChanged;
+        AdjustPanel.AutoRequested += OnAutoAdjust;
+        AdjustPanel.OriginalChanged += UpdatePhotoPreview;
+        AdjustPanel.Applied += () => Run(ApplyPhotoToolAsync);
+        AdjustPanel.Cancelled += () => SetTool(CanvasTool.Select);
         View.EditText += BeginTextEdit;
         View.EditTextDone += CommitTextEdit;
         View.Covered = () => DrawBar.IsVisible ? DrawBar.TransformToVisual(View).TransformBounds(new Rect(DrawBar.RenderSize)) : Rect.Empty;
         _folder.ChangedOnDisk += OnFolderChangedOnDisk;
 
         PreviewKeyDown += OnShortcut;
+        PreviewMouseMove += OnFileDragged;
         Drop += OnDropFiles;
         DragOver += (_, e) =>
         {
@@ -57,7 +66,7 @@ public partial class MainWindow
             e.Handled = true;
         };
         StateChanged += (_, _) => UpdateFrame();
-        SizeChanged += (_, _) => TurnButtons.Visibility = ActualWidth < 940 ? Visibility.Collapsed : Visibility.Visible;
+        SizeChanged += (_, _) => TurnButtons.Visibility = ActualWidth < 1015 ? Visibility.Collapsed : Visibility.Visible;
         UpdateUi();
     }
 
@@ -66,12 +75,17 @@ public partial class MainWindow
     private IEnumerable<AppAction> CreateActions()
     {
         const ModifierKeys ctrl = ModifierKeys.Control, shift = ModifierKeys.Shift, alt = ModifierKeys.Alt;
-        bool HasDoc() => _doc != null && !_busy;
-        bool HasFile() => _path != null && !_busy;
+        bool CanView() => _doc != null && !_busy;
+        // A photo tool has to be applied or cancelled first
+        bool HasDoc() => CanView() && !IsPhotoTool;
+        bool HasFile() => _path != null && !_busy && !IsPhotoTool;
         bool HasList() => _folder.Items.Count > 0 && !_busy;
         bool HasPages() => _doc?.Source is { FrameCount: > 1 } && !_busy;
         AppAction Tool(CanvasTool t, string title, string icon, Key key) =>
             new("tool" + t, title, icon, () => SetTool(t), HasDoc, new Shortcut(key));
+
+        AppAction PhotoTool(CanvasTool t, string title, string icon, Key key) =>
+            new("tool" + t, title, icon, () => Run(() => StartPhotoToolAsync(t)), () => HasDoc() || (CanView() && View.Tool == t), new Shortcut(key));
 
         // File
         yield return new("open", "Open…", "folder", OpenDialog, null, new Shortcut(Key.O, ctrl));
@@ -80,6 +94,7 @@ public partial class MainWindow
         yield return new("rename", "Rename…", null, () => Run(RenameAsync), HasFile, new Shortcut(Key.F2));
         yield return new("moveTo", "Move to…", "moveTo", () => Run(() => TransferAsync(true)), HasFile, new Shortcut(Key.F7));
         yield return new("copyTo", "Copy to…", "copyTo", () => Run(() => TransferAsync(false)), HasFile, new Shortcut(Key.F8));
+        yield return new("export", "Export Selected Files…", "export", () => Run(ExportCheckedAsync), () => !_busy && !IsPhotoTool && _folder.Items.Any(i => i.IsChecked), new Shortcut(Key.E, ctrl | shift));
         yield return new("delete", "Delete", "trash", () => Run(() => DeleteAsync(false)), HasFile, new Shortcut(Key.Delete));
         yield return new("deleteForever", "Delete Permanently", null, () => Run(() => DeleteAsync(true)), HasFile, new Shortcut(Key.Delete, shift));
         yield return new("openExternal", "Open in Default App", "external", OpenExternal, HasFile);
@@ -88,9 +103,11 @@ public partial class MainWindow
         yield return new("exit", "Exit", null, Close, null);
 
         // Edit
-        yield return new("undo", "Undo", "undo", () => _doc!.Undo(), () => HasDoc() && _doc!.CanUndo, new Shortcut(Key.Z, ctrl));
+        yield return new("undo", "Undo", "undo", () => { if (IsPhotoTool) Run(UndoPhotoAsync); else _doc!.Undo(); }, () => IsPhotoTool ? !_busy && CanUndoPhoto : HasDoc() && _doc!.CanUndo, new Shortcut(Key.Z, ctrl));
         yield return new("redo", "Redo", "redo", () => _doc!.Redo(), () => HasDoc() && _doc!.CanRedo, new Shortcut(Key.Z, ctrl | shift), new Shortcut(Key.Y, ctrl));
         yield return new("copy", "Copy Image", "copyTo", CopyImage, HasDoc, new Shortcut(Key.C, ctrl));
+        yield return new("checkAll", "Select All Files for Export", null, CheckAll, () => !_busy && _folder.Items.Any(i => i.IsImage), new Shortcut(Key.A, ctrl));
+        yield return new("check", "Select This File for Export", null, CheckCurrent, () => !_busy && _folder.IndexOf(_path) is >= 0 and var i && _folder.Items[i].IsImage, new Shortcut(Key.X));
         yield return new("copyPath", "Copy File Path", null, () => CopyText(_path!), HasFile, new Shortcut(Key.C, ctrl | shift));
         yield return new("paste", "Paste as New Image", "paste", () => Run(PasteAsync), () => !_busy, new Shortcut(Key.V, ctrl));
 
@@ -103,6 +120,9 @@ public partial class MainWindow
         yield return new("flipH", "Flip Horizontally", "flipH", () => Flip(true), HasDoc, new Shortcut(Key.H));
         yield return new("flipV", "Flip Vertically", "flipV", () => Flip(false), HasDoc, new Shortcut(Key.V));
         yield return new("resize", "Resize…", "resize", () => Run(ResizeAsync), HasDoc, new Shortcut(Key.R, ctrl));
+        yield return PhotoTool(CanvasTool.Adjust, "Adjust Light and Colour", "adjust", Key.G);
+        yield return PhotoTool(CanvasTool.RedEye, "Remove Red Eyes", "redEye", Key.Y);
+        yield return PhotoTool(CanvasTool.Cutout, "Remove Background", "cutout", Key.K);
 
         // View
         yield return new("prev", "Previous File", "left", () => Run(() => StepAsync(-1)), HasList, new Shortcut(Key.Left), new Shortcut(Key.Back), new Shortcut(Key.Up));
@@ -112,10 +132,10 @@ public partial class MainWindow
         yield return new("prevPage", "Previous Page", "left", () => Run(() => StepPageAsync(-1)), () => HasPages() && _doc!.Source!.FrameIndex > 0, new Shortcut(Key.PageUp));
         yield return new("nextPage", "Next Page", "right", () => Run(() => StepPageAsync(1)), () => HasPages() && _doc!.Source!.FrameIndex < _doc.Source.FrameCount - 1, new Shortcut(Key.PageDown));
         yield return new("refresh", "Reload", null, () => Run(ReloadAsync), () => _folder.Folder != null && !_busy, new Shortcut(Key.F5));
-        yield return new("zoomIn", "Zoom In", "plus", () => View.ZoomStep(1), HasDoc, new Shortcut(Key.OemPlus), new Shortcut(Key.Add), new Shortcut(Key.OemPlus, ctrl), new Shortcut(Key.Add, ctrl), new Shortcut(Key.OemPlus, shift));
-        yield return new("zoomOut", "Zoom Out", "minus", () => View.ZoomStep(-1), HasDoc, new Shortcut(Key.OemMinus), new Shortcut(Key.Subtract), new Shortcut(Key.OemMinus, ctrl), new Shortcut(Key.Subtract, ctrl));
-        yield return new("zoomFit", "Fit to Window", "fit", () => View.ZoomToFit(), HasDoc, new Shortcut(Key.F), new Shortcut(Key.D0, ctrl));
-        yield return new("zoomActual", "Actual Size", null, () => View.SetZoom(1), HasDoc, new Shortcut(Key.D1), new Shortcut(Key.D1, ctrl));
+        yield return new("zoomIn", "Zoom In", "plus", () => View.ZoomStep(1), CanView, new Shortcut(Key.OemPlus), new Shortcut(Key.Add), new Shortcut(Key.OemPlus, ctrl), new Shortcut(Key.Add, ctrl), new Shortcut(Key.OemPlus, shift));
+        yield return new("zoomOut", "Zoom Out", "minus", () => View.ZoomStep(-1), CanView, new Shortcut(Key.OemMinus), new Shortcut(Key.Subtract), new Shortcut(Key.OemMinus, ctrl), new Shortcut(Key.Subtract, ctrl));
+        yield return new("zoomFit", "Fit to Window", "fit", () => View.ZoomToFit(), CanView, new Shortcut(Key.F), new Shortcut(Key.D0, ctrl));
+        yield return new("zoomActual", "Actual Size", null, () => View.SetZoom(1), CanView, new Shortcut(Key.D1), new Shortcut(Key.D1, ctrl));
         yield return new("fullScreen", "Full Screen", null, ToggleFullScreen, null, new Shortcut(Key.F11), new Shortcut(Key.Return));
         yield return new("files", "Files", "folder", () => TogglePanel(true), null, new Shortcut(Key.D1, alt));
         yield return new("info", "Image Info (EXIF)", "exif", () => TogglePanel(false), null, new Shortcut(Key.I), new Shortcut(Key.E));
@@ -143,9 +163,9 @@ public partial class MainWindow
 
     private static readonly (string Title, string[] Ids)[] MenuLayout =
     [
-        ("_File", ["open", "-", "save", "saveAs", "-", "rename", "moveTo", "copyTo", "delete", "deleteForever", "-", "openExternal", "reveal", "-", "formats", "-", "exit"]),
-        ("_Edit", ["undo", "redo", "-", "copy", "copyPath", "paste", "pasteInto"]),
-        ("_Image", ["rotateLeft", "rotateRight", "rotateAngle", "-", "flipH", "flipV", "-", "resize", "toolCrop"]),
+        ("_File", ["open", "-", "save", "saveAs", "-", "rename", "moveTo", "copyTo", "export", "delete", "deleteForever", "-", "openExternal", "reveal", "-", "formats", "-", "exit"]),
+        ("_Edit", ["undo", "redo", "-", "copy", "copyPath", "paste", "pasteInto", "-", "check", "checkAll"]),
+        ("_Image", ["rotateLeft", "rotateRight", "rotateAngle", "-", "flipH", "flipV", "-", "resize", "toolCrop", "-", "toolRedEye", "toolCutout", "toolAdjust"]),
         ("_Draw", ["toolSelect", "toolRectangle", "toolEllipse", "toolLine", "toolArrow", "toolBlockArrow", "toolPen", "toolMarker", "toolText", "toolEmoji", "-", "layer", "merge", "clearLayer"]),
         ("_View", ["prev", "next", "first", "last", "-", "prevPage", "nextPage", "-", "zoomIn", "zoomOut", "zoomFit", "zoomActual", "fullScreen", "-", "files", "info", "theme", "refresh"]),
         ("_Help", ["shortcuts", "-", "about"])
@@ -194,6 +214,7 @@ public partial class MainWindow
         if (MainMenu.IsKeyboardFocusWithin) return; // the keys choose from the menu
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var modifiers = Keyboard.Modifiers;
+        if (PhotoKey(key, modifiers, e)) return;
 
         if (key == Key.Escape)
         {
@@ -300,8 +321,10 @@ public partial class MainWindow
 
         FolderName.Text = _folder.Folder == null ? "Image View" : FolderTitle(_folder.Folder);
         FilesCount.Text = _folder.Items.Count > 0 ? _folder.Items.Count.ToString("N0") : "";
+        UpdateChecks();
         UpdateStatus();
         UpdateDrawBar();
+        UpdatePhotoBar();
     }
 
     private static string FolderTitle(string folder) => Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) is { Length: > 0 } n ? n : folder;
@@ -566,8 +589,16 @@ public partial class MainWindow
     {
         if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
         {
+            if (_dragged != null)
+            {
+                // From the list to the picture: nothing was copied, and the open file needs no opening
+                e.Effects = DragDropEffects.None;
+                if (string.Equals(files[0], _path, StringComparison.OrdinalIgnoreCase)) return;
+            }
+
             Activate();
-            OpenPath(files[0]);
+            // Opening may ask about unsaved changes, and the program the file came from waits until this returns
+            Dispatcher.BeginInvoke(() => OpenPath(files[0]));
         }
     }
 

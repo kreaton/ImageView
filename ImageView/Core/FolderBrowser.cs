@@ -1,9 +1,33 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows.Threading;
 
 namespace ImageView.Core;
 
-public sealed record FileItem(string Path, string Name, bool IsImage, long Length, DateTime Modified);
+public sealed class FileItem(string path, string name, bool isImage, long length, DateTime modified) : INotifyPropertyChanged
+{
+    private bool _isChecked;
+
+    public string Path => path;
+    public string Name => name;
+    public bool IsImage => isImage;
+    public long Length => length;
+    public DateTime Modified => modified;
+
+    /// <summary>Selected for export. This has nothing to do with the file that is open.</summary>
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set
+        {
+            if (_isChecked == value) return;
+            _isChecked = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsChecked)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
 
 /// <summary>The files of the current folder, in the same order as Explorer, kept current by a watcher.</summary>
 public sealed class FolderBrowser : IDisposable
@@ -16,6 +40,9 @@ public sealed class FolderBrowser : IDisposable
 
     /// <summary>Raised on the UI thread after something else changed the folder.</summary>
     public event Action? ChangedOnDisk;
+
+    /// <summary>Raised when a file was selected for export or is no longer.</summary>
+    public event Action? CheckedChanged;
 
     public FolderBrowser() => _refresh.Tick += (_, _) =>
     {
@@ -36,14 +63,16 @@ public sealed class FolderBrowser : IDisposable
     public void Refresh()
     {
         if (Folder == null) return;
+        var selected = Items.Where(i => i.IsChecked).Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         try
         {
             Items = new DirectoryInfo(Folder)
                 .EnumerateFiles("*", new EnumerationOptions { AttributesToSkip = FileAttributes.Hidden | FileAttributes.System, IgnoreInaccessible = true })
                 .Where(f => !(f.Name.StartsWith(".kreaton-") && f.Extension == ".tmp"))
-                .Select(f => new FileItem(f.FullName, f.Name, ImageFormats.IsImage(f.Name), f.Length, f.LastWriteTime))
+                .Select(f => new FileItem(f.FullName, f.Name, ImageFormats.IsImage(f.Name), f.Length, f.LastWriteTime) { IsChecked = selected.Contains(f.FullName) })
                 .OrderBy(f => f.Name, NaturalComparer.Instance)
                 .ToList();
+            foreach (var item in Items) item.PropertyChanged += (_, _) => CheckedChanged?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

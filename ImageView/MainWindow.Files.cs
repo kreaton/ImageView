@@ -1,7 +1,9 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using ImageView.Controls;
 using ImageView.Core;
 using ImageView.Dialogs;
@@ -74,6 +76,76 @@ public partial class MainWindow
             if (await TryLeaveAsync()) await ShowAsync(item.Path);
             else SyncList();
         });
+    }
+
+    // ---- Dragging out of the list ---------------------------------------------------------------------
+
+    private ListBoxItem? _pressed;
+    private Point _pressedAt;
+    private string? _dragged; // the file being dragged out of the list
+
+    /// <summary>Hands files to Windows to drag and waits for the drop; the tests replace it.</summary>
+    internal Func<DependencyObject, DataObject, DragDropEffects, DragDropEffects> StartDrag { get; set; } = DragDrop.DoDragDrop;
+
+    /// <summary>A file opens when the button is released, so that dragging it elsewhere leaves the open picture alone.</summary>
+    private void OnFilePressed(object sender, MouseButtonEventArgs e)
+    {
+        _pressed = null;
+        if (IsInCheckBox(e.OriginalSource as DependencyObject)) return; // it only selects the file for export
+        _pressed = ItemsControl.ContainerFromElement(FileList, (DependencyObject)e.OriginalSource) as ListBoxItem;
+        if (_pressed == null) return; // the scroll bar or the empty part
+        _pressedAt = e.GetPosition(this);
+        e.Handled = true;
+    }
+
+    private static bool IsInCheckBox(DependencyObject? element)
+    {
+        for (; element is Visual; element = VisualTreeHelper.GetParent(element))
+            if (element is CheckBox) return true;
+        return false;
+    }
+
+    private void OnFileReleased(object sender, MouseButtonEventArgs e)
+    {
+        var pressed = _pressed;
+        _pressed = null;
+        if (pressed == null || ItemsControl.ContainerFromElement(FileList, (DependencyObject)e.OriginalSource) != pressed) return;
+        CommitTextEdit();
+        pressed.IsSelected = true;
+        e.Handled = true;
+    }
+
+    private void OnFileDragged(object sender, MouseEventArgs e)
+    {
+        if (_pressed == null) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _pressed = null;
+            return;
+        }
+
+        var moved = e.GetPosition(this) - _pressedAt;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        var item = _pressed.DataContext as FileItem;
+        _pressed = null;
+        if (item != null) DragFile(item.Path);
+    }
+
+    /// <summary>Drags a file to another program. It can be copied or linked there, but not moved away; Move to… is for that.</summary>
+    private void DragFile(string path)
+    {
+        if (!File.Exists(path)) return;
+        _dragged = path;
+        try
+        {
+            var result = StartDrag(FileList, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy | DragDropEffects.Link);
+            if (result == DragDropEffects.Copy && _doc?.IsDirty == true && string.Equals(path, _path, StringComparison.OrdinalIgnoreCase))
+                Notify("Copied without your unsaved changes");
+        }
+        finally
+        {
+            _dragged = null;
+        }
     }
 
     private Task StepAsync(int step)
@@ -174,6 +246,7 @@ public partial class MainWindow
 
     private void SetDocument(EditorDocument? doc)
     {
+        ReleaseSegmenter();
         _doc = doc;
         if (doc != null) doc.Changed += UpdateUi;
         LoadingText.Visibility = Visibility.Collapsed;
@@ -220,7 +293,7 @@ public partial class MainWindow
         SetList();
         UpdateUi();
         // The open file vanished: move on, unless there are edits that would be lost.
-        if (_path != null && !File.Exists(_path) && _doc?.IsDirty != true)
+        if (_path != null && !File.Exists(_path) && _doc?.IsDirty != true && !(IsPhotoTool && HasPhotoChanges))
             Run(() => ShowAsync(FileNear(_lastIndex)));
     }
 
@@ -228,6 +301,7 @@ public partial class MainWindow
     private async Task<bool> TryLeaveAsync()
     {
         CommitTextEdit();
+        if (IsPhotoTool) await ApplyPhotoToolAsync();
         if (_doc?.IsDirty != true) return true;
         var name = _path != null ? $"“{Path.GetFileName(_path)}” has" : "The pasted image has";
         switch (MessageDialog.Show(this, "Save changes?", $"{name} unsaved changes.", "Save", "Don't Save", "Cancel"))
@@ -309,10 +383,82 @@ public partial class MainWindow
         var target = Path.Combine(Path.GetDirectoryName(path)!, name);
         File.Move(path, target);
         _cache.Remove(path);
+        var selected = _folder.Items.Any(i => i.IsChecked && i.Path == path);
         _folder.Refresh();
+        if (selected && _folder.IndexOf(target) is >= 0 and var index) _folder.Items[index].IsChecked = true;
         _path = target;
         SetList();
         await ShowAsync(target);
+    }
+
+    // ---- Exporting several files ----------------------------------------------------------------------
+
+    private List<FileItem> Images => _folder.Items.Where(i => i.IsImage).ToList();
+
+    private bool _settingChecks;
+
+    private void OnFileChecked()
+    {
+        if (!_settingChecks) UpdateUi();
+    }
+
+    private void OnCheckAllChanged(object sender, RoutedEventArgs e)
+    {
+        if (_settingChecks) return;
+        CheckAll();
+        UpdateUi();
+    }
+
+    /// <summary>Selects every picture of the folder, or none if they all were already.</summary>
+    private void CheckAll()
+    {
+        var images = Images;
+        var check = !images.All(i => i.IsChecked);
+        _settingChecks = true;
+        images.ForEach(i => i.IsChecked = check);
+        _settingChecks = false;
+    }
+
+    private void CheckCurrent()
+    {
+        var item = _folder.Items[_folder.IndexOf(_path)];
+        item.IsChecked = !item.IsChecked;
+    }
+
+    private void UpdateChecks()
+    {
+        var images = Images;
+        var count = images.Count(i => i.IsChecked);
+        _settingChecks = true;
+        CheckAllBox.IsChecked = count == 0 ? false : count == images.Count ? true : null;
+        _settingChecks = false;
+        CheckAllBox.IsEnabled = _actions["checkAll"].IsEnabled;
+        ExportButton.Content = count == 1 ? "Export 1 file…" : $"Export {count:N0} files…";
+        ExportButton.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task ExportCheckedAsync()
+    {
+        // The files are read from disk, so ask first if the open one should be saved
+        if (_folder.Items.Any(i => i.IsChecked && string.Equals(i.Path, _path, StringComparison.OrdinalIgnoreCase)) && !await TryLeaveAsync()) return;
+        var sources = _folder.Items.Where(i => i.IsChecked).Select(i => i.Path).ToList();
+        if (sources.Count == 0) return;
+
+        var dialog = new BatchDialog(this, sources);
+        dialog.ShowDialog();
+        if (dialog.Result is not { } result) return;
+
+        var done = result.Exported == 1 ? "1 file" : $"{result.Exported:N0} files";
+        var notes = new List<string>();
+        if (result.Errors.Count > 0) notes.Add("These could not be exported:\n" + Some(result.Errors));
+        if (result.Unchanged.Count > 0) notes.Add("These have several pages or sizes, and were copied without changes:\n" + Some(result.Unchanged));
+        if (notes.Count > 0)
+            MessageDialog.Show(this, result.Cancelled ? "Export stopped" : "Export finished", $"Exported {done} to {dialog.Folder}.\n\n" + string.Join("\n\n", notes), "OK");
+        else
+            Notify(result.Cancelled ? $"Stopped. {done} exported to {dialog.Folder}" : $"Exported {done} to {dialog.Folder}");
+
+        static string Some(IReadOnlyList<string> lines) =>
+            string.Join("\n", lines.Take(8).Select(Shorten)) + (lines.Count > 8 ? $"\nand {lines.Count - 8:N0} more" : "");
     }
 
     private void OpenExternal() => FileOperations.OpenWithShell(_path!);

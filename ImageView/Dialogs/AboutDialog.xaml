@@ -27,7 +27,7 @@
                    Text="New versions are also downloaded automatically when the app starts and installed when you close it." />
 
         <TextBlock Margin="0,16,0,0" TextWrapping="Wrap"
-                   Text="A small, fast image viewer and editor: browse a folder, zoom, crop, rotate and resize, draw on a layer of its own, see the camera data, and move or copy files with one key." />
+                   Text="A small, fast image viewer and editor: browse a folder, zoom, crop, rotate and resize, improve light and colour, remove red eyes or the background, draw on a layer of its own, see the camera data, and move or copy files with one key." />
 
         <TextBlock Margin="0,14,0,0" FontWeight="SemiBold">
             <Hyperlink NavigateUri="https://github.com/kreaton" RequestNavigate="OnLink" ToolTip="github.com/kreaton"><Run x:Name="CopyrightText" /></Hyperlink><Run Text=" · " />
@@ -51,6 +51,8 @@
             <Hyperlink NavigateUri="https://dotnet.microsoft.com" RequestNavigate="OnLink">.NET 10 and WPF</Hyperlink><Run Text=" · " />
             <Hyperlink NavigateUri="https://github.com/dlemstra/Magick.NET" RequestNavigate="OnLink">Magick.NET</Hyperlink><Run Text=" · " />
             <Hyperlink NavigateUri="https://imagemagick.org" RequestNavigate="OnLink">ImageMagick</Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://github.com/ChaoningZhang/MobileSAM" RequestNavigate="OnLink">MobileSAM</Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://onnxruntime.ai" RequestNavigate="OnLink">ONNX Runtime</Hyperlink><Run Text=" · " />
             <Hyperlink NavigateUri="https://velopack.io" RequestNavigate="OnLink">Velopack</Hyperlink>
         </TextBlock>
 

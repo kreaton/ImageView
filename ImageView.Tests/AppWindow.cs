@@ -134,9 +134,12 @@ public sealed class AppWindow : IDisposable
         throw new TimeoutException($"“{action}” did not fail.");
     }
 
+    /// <summary>Opens a file without waiting, for when a question comes first.</summary>
+    public void BeginOpen(string path) => _dispatcher.BeginInvoke(() => Window.OpenPath(path));
+
     public void Open(string path)
     {
-        _dispatcher.BeginInvoke(() => Window.OpenPath(path));
+        BeginOpen(path);
         if (System.IO.File.Exists(path)) WaitForPicture(path);
     }
 
@@ -155,7 +158,7 @@ public sealed class AppWindow : IDisposable
 
     private List<Window> Dialogs() => Application.Current.Windows.Cast<Window>().Where(w => w != Window && w.IsVisible).ToList();
 
-    private static IEnumerable<T> Inside<T>(DependencyObject parent) where T : DependencyObject
+    public static IEnumerable<T> Inside<T>(DependencyObject parent) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {

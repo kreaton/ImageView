@@ -32,7 +32,12 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 ## What it does
 
 - Browse a folder with the arrow keys, sorted as in Explorer, and move, copy, rename or delete files as you go
+- Drag a file from the list to Explorer, a mail or another program to copy it there
+- **Export many files at once:** tick them in the list, or all of them, and write copies to another folder. They can be resized by a percentage, adjusted automatically, freed from red eyes, renamed and numbered on the way. The originals are only read, a changed HEIC or AVIF becomes a JPEG, and files with several pages are copied as they are
 - Crop, rotate by a quarter turn or any angle, flip and resize
+- **Adjust** light and colour: **Auto improve** sets the sliders to what suits the photo, and you can change them afterwards. Brightness, contrast, highlights, shadows, whites, blacks, warmth, tint, saturation, sharpness, and black and white
+- **Remove red eyes** from a flash: it finds the faces itself, and you can click an eye it missed or right-click one to put it back
+- **Remove the background:** click what you want to keep, or drag a box around it. Click more things to add them, and right-click a part to take it away again
 - Draw rectangles, ellipses, straight or curved lines and arrows, pen and highlighter strokes, text and emoji. Rectangles, ellipses and block arrows can have a fill in another colour than the border. All of it stays movable on a layer of its own until you go to another file; saving writes it into the picture
 - Undo and redo
 - Image info from EXIF, with a link to the place on a map and a button that sets the date of the file to the date the picture was taken
@@ -58,10 +63,13 @@ F1 lists every shortcut. The most used:
 | Enter or F11 | Full screen |
 | I | Image info |
 | F2, F7, F8, Del | Rename, move, copy, delete the file |
+| X, Ctrl+A | Select the file, or all files, for export |
+| Ctrl+Shift+E | Export the selected files |
 | L, R | Rotate left, right |
 | H, V | Flip horizontally, vertically |
 | Ctrl+R, Ctrl+U | Resize, rotate by an angle |
 | C | Crop |
+| Y, K, G | Remove red eyes, remove the background, adjust |
 | Q, B, O, N, A, P, M, T, J | Select, rectangle, ellipse, line, arrow, pen, highlighter, text, emoji |
 | Shift+A | Block arrow |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
@@ -78,16 +86,21 @@ What you draw is selected right away: drag it to move it, drag a corner to resiz
 - The app takes a file or folder as its argument, so it works with **Open with** in Explorer.
 - It doesn't change which program opens your pictures unless you ask it to. **File > Default Image Formats…** lists the formats, with the app that opens each one now. Tick the ones you want and click Apply. If another app already opens a format, Windows wants you to confirm: its Settings page opens, where you click each file type and choose Image View. Unticking a format takes Image View off the list again, and Windows then asks which app to use.
 - Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data or a description, and formats that cannot be written. It also asks first when another program has changed the file since you opened it.
+- Adjust, red eye and background removal are the same as in [Image Crop](https://github.com/kreaton/ImageCrop). They change the picture when you click **Apply** or press Enter; Esc cancels. Everything happens on your PC.
+- The first **Remove Background** on a picture takes a moment, while the model looks at all of it. Each click after that is quick. Save the result as PNG or WebP: a JPEG can't be transparent, so Ctrl+S on one opens Save As.
+- Red eyes are found in faces that look more or less at the camera. Click the eyes in other faces, and zoom in first if they are small.
 - EXIF, IPTC and XMP are kept when saving JPEG, PNG and WebP. TIFF, BMP and GIF are saved without them.
 - Settings are in `%AppData%\ImageView\settings.json`. Until Image View has saved its own, it reads those of KreatonView.
 - The only network traffic is the update check against this repository's releases. The map opens in your browser, and only when you click it.
-- The **ⓘ** button at the bottom right, or **Help > About Image View**, shows the version with its build time and commit, and has a button to check for updates.
+- The **ⓘ** button in the title bar, or **Help > About Image View**, shows the version with its build time and commit, and has a button to check for updates.
 
 ## Credits
 
 Made by Per Hejndorf, with Claude (Anthropic). **About** lists the libraries too.
 
 - [Magick.NET](https://github.com/dlemstra/Magick.NET) by Dirk Lemstra (Apache-2.0), with [ImageMagick](https://imagemagick.org), for reading and writing the image formats
+- [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (Apache-2.0), the model that finds what you click, as [exported to ONNX by Acly](https://huggingface.co/Acly/MobileSAM)
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT), which runs it
 - [Velopack](https://velopack.io) (MIT), for installs and updates
 
 © 2026 Per Hejndorf
@@ -100,13 +113,14 @@ The app is built with WPF on .NET 10. Installs and updates use Velopack.
 
 | Folder | What's there |
 |---|---|
-| `ImageView/Core` | Decoding, saving, EXIF, folder browsing, file operations, settings |
+| `ImageView/Core` | Decoding, saving, EXIF, folder browsing, file operations, settings; the calculations behind adjust, red eye and background removal |
 | `ImageView/Drawing` | The open document, undo history, drawing objects |
-| `ImageView/Controls` | The image canvas (zoom, pan, crop, draw) and the icons |
+| `ImageView/Controls` | The image canvas (zoom, pan, crop, draw), the adjust sliders and the icons |
+| `ImageView/Models` | The MobileSAM model for background removal |
 | `ImageView/Dialogs`, `Themes` | Windows and the dark and light styles |
 | `ImageView/MainWindow.xaml.cs` | All actions, with their shortcuts, are defined once in `CreateActions` |
 | `ImageView/BuildInfo`, `Updater`, `Program` | Version stamping, background updates and Velopack's start-up hook |
-| `ImageView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes, the default formats and updating in the real window |
+| `ImageView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes, the default formats, the photo tools and updating in the real window |
 
 ### Build and run
 

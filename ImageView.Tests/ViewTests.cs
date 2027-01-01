@@ -224,8 +224,41 @@ public sealed class ViewTests : IDisposable
         Assert.Contains("Image View", _app.Answer("About Image View", "OK"));
     }
 
+    [Fact]
+    public void The_theme_and_about_buttons_are_in_the_top_bar() => _app.Do(() =>
+    {
+        var bar = _app.Part<DockPanel>("TitleBar");
+        Assert.True(_app.Part<Button>("ThemeButton").IsDescendantOf(bar));
+        Assert.True(_app.Part<Button>("AboutButton").IsDescendantOf(bar));
+    });
+
+    [Fact]
+    public void Every_tool_is_visible_in_the_smallest_window()
+    {
+        var before = _app.Get(() => _app.Window.Height);
+        try
+        {
+            _app.Do(() =>
+            {
+                _app.Window.Height = _app.Window.MinHeight;
+                _app.Window.UpdateLayout();
+                var stripe = _app.Part<StackPanel>("LeftStripe");
+                var tools = stripe.Children.OfType<RadioButton>().ToList();
+                Assert.Equal(["toolRedEye", "toolCutout", "toolAdjust"], tools.TakeLast(3).Select(t => (string)t.Tag));
+                var bottom = tools[^1].TranslatePoint(new Point(0, tools[^1].ActualHeight), _app.Part<Grid>("Root")).Y;
+                var status = _app.Part<DockPanel>("StatusBar").TranslatePoint(default, _app.Part<Grid>("Root")).Y;
+                Assert.True(bottom <= status, $"The last tool ends at {bottom}, below {status}");
+            });
+        }
+        finally
+        {
+            _app.Do(() => _app.Window.Height = before);
+        }
+    }
+
     [Theory]
-    [InlineData(760, false)]
+    [InlineData(800, false)]
+    [InlineData(1015, true)]
     [InlineData(1280, true)]
     public void Everything_in_the_top_bar_fits(double width, bool turnButtons)
     {

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:ImageView.Controls"
-        Title="Image View" Icon="Assets/ImageView.ico" MinWidth="760" MinHeight="510"
+        Title="Image View" Icon="Assets/ImageView.ico" MinWidth="800" MinHeight="630"
         WindowStartupLocation="CenterScreen" AllowDrop="True" UseLayoutRounding="True"
         Background="{DynamicResource Frame}" Foreground="{DynamicResource Text}"
         FontFamily="{StaticResource UiFont}" FontSize="13" TextOptions.TextFormattingMode="Ideal">
@@ -49,6 +49,9 @@
                 <Button Style="{StaticResource IconButton}" Tag="delete" />
                 <Rectangle Width="1" Height="18" Margin="6,0" Fill="#66FFFFFF" />
                 <Button Style="{StaticResource IconButton}" Tag="save" />
+                <Rectangle Width="1" Height="18" Margin="6,0" Fill="#66FFFFFF" />
+                <Button x:Name="ThemeButton" Style="{StaticResource IconButton}" Tag="theme" />
+                <Button x:Name="AboutButton" Style="{StaticResource IconButton}" Tag="about" />
             </StackPanel>
 
             <!-- Last, so it gets the room that is left and its name is shortened when that is little -->
@@ -92,6 +95,10 @@
                 <RadioButton Tag="toolMarker" />
                 <RadioButton Tag="toolText" />
                 <RadioButton Tag="toolEmoji" />
+                <Rectangle Height="1" Width="20" Margin="0,8" Fill="{DynamicResource ControlLine}" />
+                <RadioButton Tag="toolRedEye" />
+                <RadioButton Tag="toolCutout" />
+                <RadioButton Tag="toolAdjust" />
             </StackPanel>
 
             <!-- Files -->
@@ -99,17 +106,23 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Height="38" Margin="14,0,10,0">
                         <TextBlock x:Name="FilesCount" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" />
+                        <CheckBox x:Name="CheckAllBox" Checked="OnCheckAllChanged" Unchecked="OnCheckAllChanged" Focusable="False" VerticalAlignment="Center" ToolTip="Select all files for export   Ctrl+A" AutomationProperties.Name="Select all files for export" />
                         <TextBlock Text="Files" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <ListBox x:Name="FileList" Padding="6,0,2,6" SelectionChanged="OnFileSelected">
+                    <Button x:Name="ExportButton" DockPanel.Dock="Bottom" Tag="export" Content="Export…" Style="{StaticResource PrimaryButton}" Focusable="False" Margin="10,8,10,10" />
+                    <ListBox x:Name="FileList" Padding="6,0,2,6" SelectionChanged="OnFileSelected"
+                             PreviewMouseLeftButtonDown="OnFilePressed" PreviewMouseLeftButtonUp="OnFileReleased">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
+                                    <CheckBox x:Name="Check" IsChecked="{Binding IsChecked}" Focusable="False" VerticalAlignment="Center" Visibility="Hidden"
+                                              AutomationProperties.Name="{Binding Name}" />
                                     <c:Icon x:Name="Glyph" Kind="file" Foreground="{DynamicResource Muted}" />
                                     <TextBlock x:Name="Label" Text="{Binding Name}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                 </DockPanel>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsImage}" Value="True">
+                                        <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                                         <Setter TargetName="Glyph" Property="Kind" Value="image" />
                                         <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Link}" />
                                         <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Text}" />
@@ -155,7 +168,9 @@
                         </DockPanel>
                     </Border>
 
-                    <Grid Grid.Row="1" x:Name="CanvasHost" Margin="1,0,1,1" ClipToBounds="True">
+                    <DockPanel Grid.Row="1" Margin="1,0,1,1">
+                    <c:AdjustPanel x:Name="AdjustPanel" DockPanel.Dock="Right" Visibility="Collapsed" />
+                    <Grid x:Name="CanvasHost" ClipToBounds="True">
                         <c:ImageCanvas x:Name="View" />
                         <Canvas x:Name="TextHost" ClipToBounds="True" />
 
@@ -232,12 +247,27 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Red eye and background options -->
+                        <Border x:Name="PhotoBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12,12,12,0" Visibility="Collapsed"
+                                Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+                            <StackPanel>
+                                <TextBlock x:Name="PhotoHint" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="440" />
+                                <WrapPanel x:Name="PhotoButtons" HorizontalAlignment="Center" Margin="0,8,0,0">
+                                    <CheckBox x:Name="PhotoCheck" Focusable="False" VerticalAlignment="Center" Margin="0,0,14,0" Checked="OnPhotoCheckChanged" Unchecked="OnPhotoCheckChanged" />
+                                    <Button x:Name="PhotoClear" Content="Clear" Focusable="False" Margin="0,0,8,0" Click="OnPhotoClearClick" />
+                                    <Button x:Name="PhotoApply" Content="Apply" Style="{StaticResource PrimaryButton}" Focusable="False" Click="OnPhotoApplyClick" />
+                                    <Button Content="Cancel" Focusable="False" Margin="8,0,0,0" Click="OnPhotoCancelClick" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Notifications -->
                         <Border x:Name="Toast" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="16" Opacity="0" IsHitTestVisible="False" MaxWidth="420"
                                 Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1" CornerRadius="8" Padding="14,10">
                             <TextBlock x:Name="ToastText" TextWrapping="Wrap" />
                         </Border>
                     </Grid>
+                    </DockPanel>
                 </Grid>
             </Border>
 
@@ -283,8 +313,6 @@
                 <ToggleButton x:Name="InfoToggle" DockPanel.Dock="Top" Style="{StaticResource PanelToggle}" Tag="info" />
                 <ToggleButton x:Name="LayerToggle" DockPanel.Dock="Top" Style="{StaticResource PanelToggle}" Tag="layer" Margin="0,4,0,0" />
                 <Button DockPanel.Dock="Top" Style="{StaticResource IconButton}" Tag="merge" Margin="0,4,0,0" />
-                <Button x:Name="AboutButton" DockPanel.Dock="Bottom" Style="{StaticResource IconButton}" Tag="about" />
-                <Button DockPanel.Dock="Bottom" Style="{StaticResource IconButton}" Tag="theme" Margin="0,0,0,4" />
             </DockPanel>
         </Grid>
 
