@@ -1,17 +1,17 @@
-# KreatonView
+# Image View
 
-[![Release](https://img.shields.io/github/v/release/kreaton/KreatonView)](https://github.com/kreaton/KreatonView/releases/latest)
+[![Release](https://img.shields.io/github/v/release/kreaton/ImageView)](https://github.com/kreaton/ImageView/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![.NET 10](https://img.shields.io/badge/.NET-10-lightgrey)
 ![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
-[![GitHub stars](https://img.shields.io/github/stars/kreaton/KreatonView?style=flat&logo=github&color=yellow)](https://github.com/kreaton/KreatonView/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/kreaton/ImageView?style=flat&logo=github&color=yellow)](https://github.com/kreaton/ImageView/stargazers)
 
-⭐ If KreatonView earns a place on your machine, [star it on GitHub](https://github.com/kreaton/KreatonView). It's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
+⭐ If Image View earns a place on your machine, [star it on GitHub](https://github.com/kreaton/ImageView). It's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
 
-⬇️ **[Download the installer](https://github.com/kreaton/KreatonView/releases/latest/download/KreatonView-win-Setup.exe)** · [How to install](#install)
+⬇️ **[Download the installer](https://github.com/kreaton/ImageView/releases/latest/download/ImageView-win-Setup.exe)** · [How to install](#install)
 
-![KreatonView with a picture open, the files of the folder on the left and the drawing tools beside them](images/screenshot.png)
+![Image View with a picture open, the files of the folder on the left and the drawing tools beside them](images/screenshot.png)
 
 **A small, fast image viewer and editor, for Windows.**
 
@@ -19,13 +19,15 @@ Open a picture and step through its folder, zoom and pan, crop, rotate and resiz
 
 ## Install
 
-**[Download the installer](https://github.com/kreaton/KreatonView/releases/latest/download/KreatonView-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
+**[Download the installer](https://github.com/kreaton/ImageView/releases/latest/download/ImageView-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
 
 The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
 
 The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
 **You only need to install it once: the app updates itself.** It checks for a newer version each time it starts, downloads it in the background and installs it when you close the app.
+
+**Coming from KreatonView?** That is what Image View was called up to version 1.0.7. An installed KreatonView updates itself to Image View, and keeps its settings and the formats it opens. Old links to `github.com/kreaton/KreatonView` lead here.
 
 ## What it does
 
@@ -74,12 +76,12 @@ What you draw is selected right away: drag it to move it, drag a corner to resiz
 ## Good to know
 
 - The app takes a file or folder as its argument, so it works with **Open with** in Explorer.
-- It doesn't change which program opens your pictures unless you ask it to. **File > Default Image Formats…** lists the formats, with the app that opens each one now. Tick the ones you want and click Apply. If another app already opens a format, Windows wants you to confirm: its Settings page opens, where you click each file type and choose KreatonView. Unticking a format takes KreatonView off the list again, and Windows then asks which app to use.
+- It doesn't change which program opens your pictures unless you ask it to. **File > Default Image Formats…** lists the formats, with the app that opens each one now. Tick the ones you want and click Apply. If another app already opens a format, Windows wants you to confirm: its Settings page opens, where you click each file type and choose Image View. Unticking a format takes Image View off the list again, and Windows then asks which app to use.
 - Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data or a description, and formats that cannot be written. It also asks first when another program has changed the file since you opened it.
 - EXIF, IPTC and XMP are kept when saving JPG, PNG and WebP. TIFF, BMP and GIF are saved without them.
-- Settings are in `%AppData%\KreatonView\settings.json`.
+- Settings are in `%AppData%\ImageView\settings.json`. Until Image View has saved its own, it reads those of KreatonView.
 - The only network traffic is the update check against this repository's releases. The map opens in your browser, and only when you click it.
-- The **ⓘ** button at the bottom right, or **Help > About KreatonView**, shows the version with its build time and commit, and has a button to check for updates.
+- The **ⓘ** button at the bottom right, or **Help > About Image View**, shows the version with its build time and commit, and has a button to check for updates.
 
 ## Credits
 
@@ -98,35 +100,35 @@ The app is built with WPF on .NET 10. Installs and updates use Velopack.
 
 | Folder | What's there |
 |---|---|
-| `KreatonView/Core` | Decoding, saving, EXIF, folder browsing, file operations, settings |
-| `KreatonView/Drawing` | The open document, undo history, drawing objects |
-| `KreatonView/Controls` | The image canvas (zoom, pan, crop, draw) and the icons |
-| `KreatonView/Dialogs`, `Themes` | Windows and the dark and light styles |
-| `KreatonView/MainWindow.xaml.cs` | All actions, with their shortcuts, are defined once in `CreateActions` |
-| `KreatonView/BuildInfo`, `Updater`, `Program` | Version stamping, background updates and Velopack's start-up hook |
-| `KreatonView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes, the default formats and updating in the real window |
+| `ImageView/Core` | Decoding, saving, EXIF, folder browsing, file operations, settings |
+| `ImageView/Drawing` | The open document, undo history, drawing objects |
+| `ImageView/Controls` | The image canvas (zoom, pan, crop, draw) and the icons |
+| `ImageView/Dialogs`, `Themes` | Windows and the dark and light styles |
+| `ImageView/MainWindow.xaml.cs` | All actions, with their shortcuts, are defined once in `CreateActions` |
+| `ImageView/BuildInfo`, `Updater`, `Program` | Version stamping, background updates and Velopack's start-up hook |
+| `ImageView.Tests` | xUnit tests: reading and saving, orientation, turning and cropping, undo, the picture cache, and browsing, moving, deleting, drawing, the clipboard, full screen, the themes, the default formats and updating in the real window |
 
 ### Build and run
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `KreatonView.slnx` in a Visual Studio version that supports .NET 10, or in Rider.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `ImageView.slnx` in a Visual Studio version that supports .NET 10, or in Rider.
 
 ```powershell
-dotnet build KreatonView.slnx
+dotnet build ImageView.slnx
 ```
 
 ```powershell
-dotnet run --project KreatonView
+dotnet run --project ImageView
 ```
 
 ### Test
 
 ```powershell
-dotnet test KreatonView.Tests
+dotnet test ImageView.Tests
 ```
 
 ### Releases
 
-Every push to `main` runs the tests and, if they pass, builds and publishes the next version as a GitHub release (`.github/workflows/release.yml`, which runs `KreatonView/BuildRelease.ps1` with [Velopack](https://velopack.io)). To push without releasing, add `[skip ci]` to the commit message. To build an installer locally without publishing, run `KreatonView\BuildRelease.ps1 -LocalOnly`. It needs the vpk tool at the same version as the Velopack package:
+Every push to `main` runs the tests and, if they pass, builds and publishes the next version as a GitHub release (`.github/workflows/release.yml`, which runs `ImageView/BuildRelease.ps1` with [Velopack](https://velopack.io)). To push without releasing, add `[skip ci]` to the commit message. To build an installer locally without publishing, run `ImageView\BuildRelease.ps1 -LocalOnly`. It needs the vpk tool at the same version as the Velopack package:
 
 ```powershell
 dotnet tool install -g vpk --version 1.3.39-g8d2844f
@@ -140,7 +142,7 @@ Major.Minor is set by hand in [`Directory.Build.props`](Directory.Build.props). 
 
 ## Changelog
 
-See [CHANGELOG.md](https://github.com/kreaton/KreatonView/blob/changelog/CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
+See [CHANGELOG.md](https://github.com/kreaton/ImageView/blob/changelog/CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
 
 ## License & Authorship
 
@@ -151,7 +153,7 @@ This project is distributed under the terms of the [MIT License](LICENSE).
 <!-- notices:start -->
 ### Independent development
 
-KreatonView is an independent, personal project developed by Per Hejndorf. It is not affiliated with, endorsed by or sponsored by IrfanView, ImageMagick, Microsoft or any other rights holder. Product names and logos are trademarks of their respective owners and are used only to identify the services and tools the project works with.
+Image View is an independent, personal project developed by Per Hejndorf. It is not affiliated with, endorsed by or sponsored by IrfanView, ImageMagick, Microsoft or any other rights holder. Product names and logos are trademarks of their respective owners and are used only to identify the services and tools the project works with.
 
 ### Third-party notices and asset provenance
 

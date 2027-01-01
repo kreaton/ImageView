@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>ImageView</RootNamespace>
+    <AssemblyName>ImageView</AssemblyName>
+    <Product>Image View</Product>
+    <AssemblyTitle>Image View</AssemblyTitle>
+    <Description>A small, fast image viewer and editor.</Description>
+    <!-- The version is set in Directory.Build.props. -->
+    <ApplicationIcon>Assets\ImageView.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Velopack's Program.Main replaces the generated WPF entry point -->
+    <StartupObject>ImageView.Program</StartupObject>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ImageView.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\ImageView.ico" />
+    <Resource Include="Assets\bmc-button.png" />
+    <None Include="..\LICENSE;..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The licences of ImageMagick and the image libraries inside Magick.NET have to come along with the app. -->
+    <None Include="$(PkgMagick_NET-Q8-AnyCPU)\Notice.txt" Link="Magick.NET-Notice.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" GeneratePathProperty="true" />
+    <!-- Keep in step with the vpk version in .github/workflows/release.yml -->
+    <PackageReference Include="Velopack" Version="1.3.39-g8d2844f" />
+  </ItemGroup>
+
+</Project>

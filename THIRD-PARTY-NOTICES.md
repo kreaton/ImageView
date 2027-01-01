@@ -1,6 +1,6 @@
 # Third-party notices
 
-**KreatonView** is © 2026 Per Hejndorf and is licensed under the [MIT License](LICENSE), except where stated below. This file lists the third-party components and assets it uses, each under its own licence. Licence texts and copyright notices are kept by the upstream projects at the *Source* links; where a licence requires its notice to travel with binaries, the upstream package already carries it.
+**Image View** is © 2026 Per Hejndorf and is licensed under the [MIT License](LICENSE), except where stated below. This file lists the third-party components and assets it uses, each under its own licence. Licence texts and copyright notices are kept by the upstream projects at the *Source* links; where a licence requires its notice to travel with binaries, the upstream package already carries it.
 
 _Last reviewed: 2026-12-30. Versions are the ones resolved in this repository at that date; Dependabot keeps them current, so check the project files for the exact version of a given release._
 
@@ -18,9 +18,9 @@ The licence texts of ImageMagick and every library inside Magick.NET are in `Mag
 
 | Asset | Licence | Notes |
 |---|---|---|
-| App icon (`KreatonView/Assets/KreatonView.ico`) | MIT, as this repository | Made for this project |
-| Toolbar icons (`KreatonView/Controls/Icon.cs`) | MIT, as this repository | Drawn for this project |
-| Buy Me a Coffee button (`KreatonView/Assets/bmc-button.png`) | Buy Me a Coffee brand asset | Used as a link to the author's page |
+| App icon (`ImageView/Assets/ImageView.ico`) | MIT, as this repository | Made for this project |
+| Toolbar icons (`ImageView/Controls/Icon.cs`) | MIT, as this repository | Drawn for this project |
+| Buy Me a Coffee button (`ImageView/Assets/bmc-button.png`) | Buy Me a Coffee brand asset | Used as a link to the author's page |
 | Screenshot (`images/screenshot.png`) | MIT, as this repository | Taken of the app itself |
 
 ## Runtime requirements, not included

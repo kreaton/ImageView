@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ImageView/ImageView.csproj" />
+  <Project Path="ImageView.Tests/ImageView.Tests.csproj" />
+</Solution>

@@ -7,7 +7,8 @@
     below. The app reads all of it through BuildInfo; Velopack packs Major.Minor.BuildNumber.
   -->
   <PropertyGroup>
-    <MajorMinor>1.0</MajorMinor>
+    <!-- 1.1: renamed from KreatonView. The 1.0 releases were packed under that name. -->
+    <MajorMinor>1.1</MajorMinor>
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
     <Version>$(MajorMinor).$(BuildNumber)</Version>
     <Authors>Per Hejndorf</Authors>
