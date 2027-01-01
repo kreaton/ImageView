@@ -5,12 +5,6 @@
     <FontFamily x:Key="UiFont">Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
     <BooleanToVisibilityConverter x:Key="Visible" />
 
-    <!-- The colours of the app icon -->
-    <LinearGradientBrush x:Key="IconShade" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#3574F0" />
-        <GradientStop Color="#8B4DF0" Offset="1" />
-    </LinearGradientBrush>
-
     <!-- The title bar, the same as in Image Vector: dark navy graded to a blue that white text still reads well on -->
     <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#0A1F44" Offset="0" />

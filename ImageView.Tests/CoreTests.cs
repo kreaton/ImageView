@@ -18,6 +18,7 @@ public class CoreTests
 
     [Theory]
     [InlineData("a.JPG", true, "JPEG")]
+    [InlineData("a.jpeg", true, "JPEG")]
     [InlineData("a.tiff", true, "TIFF")]
     [InlineData("a.heic", true, null)]
     [InlineData("a.txt", false, null)]

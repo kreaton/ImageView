@@ -67,7 +67,7 @@ public sealed class FormatsTests : IDisposable
         Assert.Equal($"\"{Environment.ProcessPath}\" \"%1\"", Value(Classes + @"ImageView.png\shell\open\command", ""));
         Assert.Equal(@"Software\ImageView\Capabilities", Value(@"Software\RegisteredApplications", "ImageView"));
         Assert.True(_associations.IsDefault(Type("PNG"))); // nobody had chosen an app
-        Assert.False(_associations.IsDefault(Type("JPG")));
+        Assert.False(_associations.IsDefault(Type("JPEG/JPG")));
 
         _associations.Apply([Type("PNG")]);
         Assert.Equal([".png"], Offered());
@@ -79,12 +79,12 @@ public sealed class FormatsTests : IDisposable
     {
         Set(Choice, "ProgId", "Other.jpg");
         Set(Classes + ".png", "", "Other.png");
-        _associations.Apply([Type("JPG"), Type("PNG")]);
+        _associations.Apply([Type("JPEG/JPG"), Type("PNG")]);
         Assert.Equal("Other.jpg", Value(Choice, "ProgId"));
         Assert.Null(Value(Classes + ".jpg", ""));
         Assert.Equal("Other.png", Value(Classes + ".png", ""));
-        Assert.Equal("Other app, Image View", _associations.DefaultNames(Type("JPG"))); // .jpg, and the free .jpeg
-        Assert.False(_associations.IsDefault(Type("JPG")));
+        Assert.Equal("Other app, Image View", _associations.DefaultNames(Type("JPEG/JPG"))); // .jpg, and the free .jpeg
+        Assert.False(_associations.IsDefault(Type("JPEG/JPG")));
 
         _associations.Apply([]);
         Assert.Equal("Other.png", Value(Classes + ".png", ""));
@@ -127,9 +127,9 @@ public sealed class FormatsTests : IDisposable
 
         _associations.Refresh();
 
-        Assert.True(_associations.IsRegistered(Type("JPG")));
+        Assert.True(_associations.IsRegistered(Type("JPEG/JPG")));
         Assert.Equal($"\"{Environment.ProcessPath}\" \"%1\"", Value(Classes + command, ""));
-        Assert.StartsWith("Image View", _associations.DefaultNames(Type("JPG")));
+        Assert.StartsWith("Image View", _associations.DefaultNames(Type("JPEG/JPG")));
         Assert.Null(Value(@"Software\RegisteredApplications", "KreatonView"));
         using (var old = _root.OpenSubKey(@"Software\KreatonView")) Assert.Null(old);
 
@@ -166,7 +166,7 @@ public sealed class FormatsTests : IDisposable
         Assert.Equal([".png"], Offered());
         Assert.Equal(0, _settingsOpened);
 
-        Tick("JPG", true);
+        Tick("JPEG/JPG", true);
         _app.Answer(Title, "Apply");
         Assert.Equal([".jfif", ".jpe", ".jpeg", ".jpg", ".png"], Offered());
         Assert.Equal(1, _settingsOpened);
@@ -174,6 +174,6 @@ public sealed class FormatsTests : IDisposable
         _app.Answer(Title, "Close");
         _app.WaitFor(() => _app.Window.OwnedWindows.Count == 0, "the dialog to close");
         _app.Start("formats");
-        Assert.Equal(["JPG", "PNG"], _app.Look(Title, d => Boxes(d).Where(b => b.IsChecked == true).Select(b => (string)b.Content).ToArray()));
+        Assert.Equal(["JPEG/JPG", "PNG"], _app.Look(Title, d => Boxes(d).Where(b => b.IsChecked == true).Select(b => (string)b.Content).ToArray()));
     }
 }

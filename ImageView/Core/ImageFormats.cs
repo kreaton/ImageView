@@ -16,7 +16,7 @@ public static class ImageFormats
 {
     public static readonly ImageFileType[] FileTypes =
     [
-        new("JPG", ".jpg", ".jpeg", ".jpe", ".jfif"),
+        new("JPEG/JPG", ".jpg", ".jpeg", ".jpe", ".jfif"),
         new("PNG", ".png"),
         new("TIFF", ".tif", ".tiff"),
         new("WebP", ".webp"),

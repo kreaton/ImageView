@@ -25,9 +25,7 @@
                 <SolidColorBrush x:Key="Hover" Color="#33FFFFFF" />
                 <SolidColorBrush x:Key="Pressed" Color="#4DFFFFFF" />
             </DockPanel.Resources>
-            <Border Width="22" Height="22" CornerRadius="6" Margin="11,0,5,0" IsHitTestVisible="False" Background="{StaticResource IconShade}" BorderBrush="#B3FFFFFF" BorderThickness="1">
-                <TextBlock Text="IV" Foreground="White" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+            <Image x:Name="TitleIcon" Width="24" Height="24" Margin="10,0,4,0" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality" />
             <Menu x:Name="MainMenu" VerticalAlignment="Center" />
 
             <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Tag="close" Click="OnCloseClick"><c:Icon Kind="close" /></Button>

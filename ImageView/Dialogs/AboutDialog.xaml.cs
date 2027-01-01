@@ -19,7 +19,7 @@ public partial class AboutDialog
     }
 
     /// <summary>An .ico holds several sizes and WPF would pick a small one; take the largest so it is sharp when scaled.</summary>
-    private static ImageSource LargestIcon() =>
+    internal static ImageSource LargestIcon() =>
         BitmapDecoder.Create(new Uri("pack://application:,,,/ImageView;component/Assets/ImageView.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
             .Frames.MaxBy(f => f.PixelWidth)!;
 

@@ -42,8 +42,8 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 
 | | Formats |
 |---|---|
-| View | JPG, PNG, TIFF (all pages), WebP, HEIC/HEIF, AVIF, GIF, BMP, ICO |
-| Save | PNG, JPG, WebP, TIFF, BMP, GIF |
+| View | JPEG (.jpg, .jpeg, .jpe, .jfif), PNG, TIFF (all pages), WebP, HEIC/HEIF, AVIF, GIF, BMP, ICO |
+| Save | PNG, JPEG, WebP, TIFF, BMP, GIF |
 
 ## Keyboard shortcuts
 
@@ -78,7 +78,7 @@ What you draw is selected right away: drag it to move it, drag a corner to resiz
 - The app takes a file or folder as its argument, so it works with **Open with** in Explorer.
 - It doesn't change which program opens your pictures unless you ask it to. **File > Default Image Formats…** lists the formats, with the app that opens each one now. Tick the ones you want and click Apply. If another app already opens a format, Windows wants you to confirm: its Settings page opens, where you click each file type and choose Image View. Unticking a format takes Image View off the list again, and Windows then asks which app to use.
 - Editing uses 8 bits per colour. Ctrl+S opens Save As instead of overwriting when that would lose something: 16-bit files, multi-page files, TIFFs with camera data or a description, and formats that cannot be written. It also asks first when another program has changed the file since you opened it.
-- EXIF, IPTC and XMP are kept when saving JPG, PNG and WebP. TIFF, BMP and GIF are saved without them.
+- EXIF, IPTC and XMP are kept when saving JPEG, PNG and WebP. TIFF, BMP and GIF are saved without them.
 - Settings are in `%AppData%\ImageView\settings.json`. Until Image View has saved its own, it reads those of KreatonView.
 - The only network traffic is the update check against this repository's releases. The map opens in your browser, and only when you click it.
 - The **ⓘ** button at the bottom right, or **Help > About Image View**, shows the version with its build time and commit, and has a button to check for updates.

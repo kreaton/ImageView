@@ -38,6 +38,7 @@ public partial class MainWindow
         BuildDrawBar();
         BuildCropBar();
         RestoreLayout();
+        TitleIcon.Source = AboutDialog.LargestIcon();
 
         View.ViewChanged += OnViewChanged;
         View.SelectionChanged += UpdateDrawBar;
