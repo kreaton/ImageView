@@ -36,11 +36,11 @@ public sealed class WindowTests : IDisposable
         _app.Open(_b);
     }
 
-    /// <summary>The title bar has the colours of the icon and white text. What drops down from it keeps the colours of the theme.</summary>
+    /// <summary>The title bar is a blue gradient with white text. What drops down from it keeps the colours of the theme.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void TitleBarIsWhiteOnTheIconColours(bool dark)
+    public void TitleBarIsWhiteOnTheGradient(bool dark)
     {
         _app.Do(() =>
         {

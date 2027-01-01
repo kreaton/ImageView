@@ -11,6 +11,13 @@
         <GradientStop Color="#8B4DF0" Offset="1" />
     </LinearGradientBrush>
 
+    <!-- The title bar, the same as in Image Vector: dark navy graded to a blue that white text still reads well on -->
+    <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#0A1F44" Offset="0" />
+        <GradientStop Color="#15407F" Offset="0.4" />
+        <GradientStop Color="#2C74C0" Offset="1" />
+    </LinearGradientBrush>
+
     <!-- Icon buttons -->
     <Style x:Key="IconButton" TargetType="ButtonBase">
         <Setter Property="Width" Value="30" />

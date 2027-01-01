@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <!-- Main toolbar -->
-        <DockPanel x:Name="TitleBar" Height="40" Background="{StaticResource IconShade}">
+        <DockPanel x:Name="TitleBar" Height="40" Background="{StaticResource TitleBarBrush}">
             <!-- White on the coloured bar, in both themes. Text and Muted are left alone, because the menus that drop down use them. -->
             <DockPanel.Resources>
                 <SolidColorBrush x:Key="Glyph" Color="White" />
