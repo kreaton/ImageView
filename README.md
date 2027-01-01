@@ -11,7 +11,7 @@
 
 ⬇️ **[Download the installer](https://github.com/kreaton/ImageView/releases/latest/download/ImageView-win-Setup.exe)** · [How to install](#install)
 
-![Image View with a picture open, the files of the folder on the left and the drawing tools beside them](images/screenshot.png)
+![Image View with a picture open, three files of the folder ticked for export on the left, and the drawing and photo tools beside them](images/screenshot.png)
 
 **A small, fast image viewer and editor, for Windows.**
 
