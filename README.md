@@ -33,7 +33,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 
 - Browse a folder with the arrow keys, sorted as in Explorer, and move, copy, rename or delete files as you go
 - Drag a file from the list to Explorer, a mail or another program to copy it there
-- **Export many files at once:** tick them in the list, or all of them, and write copies to another folder. They can be resized by a percentage, adjusted automatically, freed from red eyes, renamed and numbered on the way. The originals are only read, a changed HEIC or AVIF becomes a JPEG, and files with several pages are copied as they are
+- **Export many files at once:** tick them in the list, select several with Ctrl or Shift as in Explorer, or take all of them, and write copies to another folder. They can be resized by a percentage, adjusted automatically, freed from red eyes, renamed and numbered on the way. The originals are only read, a changed HEIC or AVIF becomes a JPEG, and files with several pages are copied as they are
 - Crop, rotate by a quarter turn or any angle, flip and resize
 - **Adjust** light and colour: **Auto improve** sets the sliders to what suits the photo, and you can change them afterwards. Brightness, contrast, highlights, shadows, whites, blacks, warmth, tint, saturation, sharpness, and black and white
 - **Remove red eyes** from a flash: it finds the faces itself, and you can click an eye it missed or right-click one to put it back
@@ -64,6 +64,8 @@ F1 lists every shortcut. The most used:
 | I | Image info |
 | F2, F7, F8, Del | Rename, move, copy, delete the file |
 | X, Ctrl+A | Select the file, or all files, for export |
+| Shift+↑, Shift+↓ | Select the files you move over |
+| Ctrl+click, Shift+click | In the list: select one more file, or all files up to this one. Keep the button down and drag to take more |
 | Ctrl+Shift+E | Export the selected files |
 | L, R | Rotate left, right |
 | H, V | Flip horizontally, vertically |

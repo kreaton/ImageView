@@ -59,6 +59,9 @@ public partial class MainWindow
 
         PreviewKeyDown += OnShortcut;
         PreviewMouseMove += OnFileDragged;
+        PreviewKeyUp += OnKeyReleased;
+        Deactivated += (_, _) => EndMouseChecks();
+        _checkScroll.Tick += OnCheckScroll;
         Drop += OnDropFiles;
         DragOver += (_, e) =>
         {
@@ -127,6 +130,8 @@ public partial class MainWindow
         // View
         yield return new("prev", "Previous File", "left", () => Run(() => StepAsync(-1)), HasList, new Shortcut(Key.Left), new Shortcut(Key.Back), new Shortcut(Key.Up));
         yield return new("next", "Next File", "right", () => Run(() => StepAsync(1)), HasList, new Shortcut(Key.Right), new Shortcut(Key.Space), new Shortcut(Key.Down));
+        yield return new("checkPrev", "Select and Go to Previous File", null, () => Run(() => CheckStepAsync(-1)), HasList, new Shortcut(Key.Up, shift), new Shortcut(Key.Left, shift));
+        yield return new("checkNext", "Select and Go to Next File", null, () => Run(() => CheckStepAsync(1)), HasList, new Shortcut(Key.Down, shift), new Shortcut(Key.Right, shift));
         yield return new("first", "First File", null, () => Run(() => GoToAsync(0)), HasList, new Shortcut(Key.Home));
         yield return new("last", "Last File", null, () => Run(() => GoToAsync(_folder.Items.Count - 1)), HasList, new Shortcut(Key.End));
         yield return new("prevPage", "Previous Page", "left", () => Run(() => StepPageAsync(-1)), () => HasPages() && _doc!.Source!.FrameIndex > 0, new Shortcut(Key.PageUp));

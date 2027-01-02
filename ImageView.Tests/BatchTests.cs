@@ -241,6 +241,126 @@ public sealed class BatchWindowTests : IDisposable
         Assert.Equal(["b.png", "z.png"], Checked);
     }
 
+    private void CtrlPress(string file, RoutedEvent what) => Press(ModifierKeys.Control, file, what);
+
+    private void Press(ModifierKeys keys, string file, RoutedEvent what) => _app.Do(() =>
+    {
+        _app.Window.HeldKeys = () => keys;
+        try
+        {
+            var e = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = what };
+            BoxOf(file).RaiseEvent(e);
+            Assert.True(e.Handled); // or the check box would switch it back
+        }
+        finally
+        {
+            _app.Window.HeldKeys = () => Keyboard.Modifiers;
+        }
+    });
+
+    private void DragTo(int index) => _app.Do(() => typeof(MainWindow)
+        .GetMethod("ExtendChecks", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(_app.Window, [index]));
+
+    [Fact]
+    public void Dragging_with_ctrl_selects_the_files_it_passes() => _app.Do(() => // at once, or the app notices that no button is really down
+    {
+        CtrlPress(_a, Mouse.PreviewMouseDownEvent);
+        Assert.Equal(["a.png"], Checked);
+        DragTo(3); // the text file below the pictures
+        Assert.Equal(["a.png", "b.png", "c.png"], Checked);
+        DragTo(1); // and back
+        Assert.Equal(["a.png", "b.png"], Checked);
+        CtrlPress(_b, Mouse.PreviewMouseUpEvent);
+        DragTo(2); // too late
+        Assert.Equal(["a.png", "b.png"], Checked);
+        Assert.Equal(_a, _app.CurrentPath);
+
+        // From a selected file it deselects
+        CtrlPress(_b, Mouse.PreviewMouseDownEvent);
+        DragTo(0);
+        CtrlPress(_a, Mouse.PreviewMouseUpEvent);
+        Assert.Equal([], Checked);
+    });
+
+    [Fact]
+    public void A_click_with_shift_selects_from_the_last_file_to_this_one() => _app.Do(() =>
+    {
+        void Click(ModifierKeys keys, string file)
+        {
+            Press(keys, file, Mouse.PreviewMouseDownEvent);
+            Press(keys, file, Mouse.PreviewMouseUpEvent);
+        }
+
+        Click(ModifierKeys.Shift, _b); // from the open file
+        Assert.Equal(["a.png", "b.png"], Checked);
+        Click(ModifierKeys.Control, _a);
+        Click(ModifierKeys.Control, _b);
+        Assert.Equal([], Checked);
+        Click(ModifierKeys.Shift, _c); // from the one clicked last
+        Assert.Equal(["b.png", "c.png"], Checked);
+        Click(ModifierKeys.Shift, _a); // and from there again
+        Assert.Equal(["a.png", "b.png", "c.png"], Checked);
+    });
+
+    [Fact]
+    public void After_going_to_another_file_shift_selects_from_there()
+    {
+        ClickBox(_a);
+        _app.Start("last");
+        _app.WaitFor(() => _app.CurrentPath!.EndsWith("notes.txt"), "the last file");
+        _app.Start("prev");
+        _app.WaitForPicture(_c);
+        Press(ModifierKeys.Shift, _b, Mouse.PreviewMouseDownEvent);
+        Press(ModifierKeys.Shift, _b, Mouse.PreviewMouseUpEvent);
+        Assert.Equal(["a.png", "b.png", "c.png"], Checked);
+        ClickBox(_a);
+        Assert.Equal(["b.png", "c.png"], Checked);
+    }
+
+    [Fact]
+    public void The_arrow_keys_select_while_shift_is_down()
+    {
+        void Step(string action, string file)
+        {
+            _app.Start(action);
+            _app.WaitForPicture(file);
+        }
+
+        void ReleaseShift() => _app.Do(() => _app.Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(_app.Window)!, 0, Key.LeftShift) { RoutedEvent = Keyboard.PreviewKeyUpEvent }));
+
+        Step("checkNext", _b);
+        Assert.Equal(["a.png", "b.png"], Checked);
+        Step("checkNext", _c);
+        Assert.Equal(["a.png", "b.png", "c.png"], Checked);
+        Step("checkPrev", _b);
+        Assert.Equal(["a.png", "b.png"], Checked);
+
+        ReleaseShift();
+        Step("next", _c);
+        Assert.Equal(["a.png", "b.png"], Checked);
+        Step("prev", _b);
+        Step("prev", _a);
+        ReleaseShift();
+        Step("checkNext", _b); // a new range keeps what was selected before
+        Step("checkPrev", _a);
+        Assert.Equal(["a.png", "b.png"], Checked);
+    }
+
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Don't Save")]
+    public void Both_files_are_selected_when_there_are_changes_to_ask_about(string answer)
+    {
+        _app.Start("flipH");
+        _app.WaitFor(() => _app.Document!.IsDirty, "the edit");
+        _app.Start("checkNext");
+        _app.Answer("Save changes?", answer);
+        _app.WaitForPicture(_b);
+        _app.WaitFor(() => Checked.Length == 2, "the selection");
+        Assert.Equal(["a.png", "b.png"], Checked);
+    }
+
     private static T Part<T>(Window dialog, string name) => (T)dialog.FindName(name);
 
     private static void Check(Window dialog, string name) => Toggle(Part<CheckBox>(dialog, name));

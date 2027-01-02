@@ -1,9 +1,11 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using ImageView.Controls;
 using ImageView.Core;
 using ImageView.Dialogs;
@@ -52,6 +54,7 @@ public partial class MainWindow
 
     private void SetList()
     {
+        EndMouseChecks(); // the range is about the old list
         _syncingList = true;
         FileList.ItemsSource = _folder.Items;
         _syncingList = false;
@@ -91,7 +94,17 @@ public partial class MainWindow
     private void OnFilePressed(object sender, MouseButtonEventArgs e)
     {
         _pressed = null;
-        if (IsInCheckBox(e.OriginalSource as DependencyObject)) return; // it only selects the file for export
+        var item = (ItemsControl.ContainerFromElement(FileList, (DependencyObject)e.OriginalSource) as ListBoxItem)?.DataContext as FileItem;
+        if (item != null && HeldKeys() is ModifierKeys.Control or ModifierKeys.Shift)
+        {
+            BeginMouseChecks(item, HeldKeys() == ModifierKeys.Shift);
+            e.Handled = true;
+            return;
+        }
+
+        var inCheckBox = IsInCheckBox(e.OriginalSource as DependencyObject);
+        _checkAnchor = inCheckBox ? item?.Path : null;
+        if (inCheckBox) return; // it only selects the file for export
         _pressed = ItemsControl.ContainerFromElement(FileList, (DependencyObject)e.OriginalSource) as ListBoxItem;
         if (_pressed == null) return; // the scroll bar or the empty part
         _pressedAt = e.GetPosition(this);
@@ -107,6 +120,13 @@ public partial class MainWindow
 
     private void OnFileReleased(object sender, MouseButtonEventArgs e)
     {
+        if (_checkScroll.IsEnabled)
+        {
+            EndMouseChecks();
+            e.Handled = true;
+            return;
+        }
+
         var pressed = _pressed;
         _pressed = null;
         if (pressed == null || ItemsControl.ContainerFromElement(FileList, (DependencyObject)e.OriginalSource) != pressed) return;
@@ -117,6 +137,14 @@ public partial class MainWindow
 
     private void OnFileDragged(object sender, MouseEventArgs e)
     {
+        if (_checkScroll.IsEnabled)
+        {
+            if (e.LeftButton == MouseButtonState.Pressed) ExtendChecks(IndexAt(e.GetPosition(FileList).Y));
+            else EndMouseChecks();
+            e.Handled = true;
+            return;
+        }
+
         if (_pressed == null) return;
         if (e.LeftButton != MouseButtonState.Pressed)
         {
@@ -197,6 +225,7 @@ public partial class MainWindow
 
         CancelTextEdit();
         SetTool(CanvasTool.Select);
+        if (path != _path) _checkAnchor = null;
         _path = path;
         _doc = null;
         SyncList();
@@ -395,6 +424,108 @@ public partial class MainWindow
 
     private List<FileItem> Images => _folder.Items.Where(i => i.IsImage).ToList();
 
+    // ---- Selecting several: Ctrl and Shift with the mouse, or Shift with the arrow keys
+
+    private readonly DispatcherTimer _checkScroll = new() { Interval = TimeSpan.FromMilliseconds(60) }; // runs while the mouse selects
+    private CheckRange? _checkRange;
+    private string? _checkAnchor; // where Shift+click starts; the open file if there is none
+
+    /// <summary>The modifier keys that are down; the tests replace it.</summary>
+    internal Func<ModifierKeys> HeldKeys { get; set; } = () => Keyboard.Modifiers;
+
+    /// <summary>Ctrl switches the file under the mouse, and Shift selects everything up to it. Dragging on takes more.</summary>
+    private void BeginMouseChecks(FileItem item, bool upTo)
+    {
+        if (!item.IsImage && !upTo) return;
+        FileList.CaptureMouse(); // first, because it reports a mouse move at once
+        // Starting on a selected file takes the selection away
+        var index = _folder.IndexOf(item.Path);
+        if (!upTo) _checkAnchor = item.Path;
+        var start = upTo ? _folder.IndexOf(_checkAnchor) : index;
+        if (start < 0) start = _folder.IndexOf(_path);
+        _checkRange = new CheckRange(_folder.Items, start >= 0 ? start : index, upTo || !item.IsChecked);
+        ExtendChecks(index);
+        _checkScroll.Start();
+    }
+
+    private void EndMouseChecks()
+    {
+        _checkScroll.Stop();
+        _checkRange = null;
+        if (FileList.IsMouseCaptured) FileList.ReleaseMouseCapture();
+    }
+
+    private void ExtendChecks(int index)
+    {
+        _settingChecks = true;
+        _checkRange?.ExtendTo(index);
+        _settingChecks = false;
+        UpdateUi();
+    }
+
+    /// <summary>The file at a height in the list. Above and below the list, it is the first and last one in view.</summary>
+    private int IndexAt(double y)
+    {
+        var hit = FileList.InputHitTest(new Point(30, Math.Clamp(y, 1, Math.Max(1, FileList.ActualHeight - 10)))) as DependencyObject;
+        var row = hit == null ? null : ItemsControl.ContainerFromElement(FileList, hit) as ListBoxItem;
+        return row == null ? _folder.Items.Count - 1 : FileList.ItemContainerGenerator.IndexFromContainer(row);
+    }
+
+    /// <summary>Scrolls while the mouse is held above or below the list.</summary>
+    private void OnCheckScroll(object? sender, EventArgs e)
+    {
+        var y = Mouse.GetPosition(FileList).Y;
+        if (Mouse.LeftButton != MouseButtonState.Pressed || (y >= 0 && y <= FileList.ActualHeight)) return;
+        if (y < 0) ScrollBar.LineUpCommand.Execute(null, FileScroller);
+        else ScrollBar.LineDownCommand.Execute(null, FileScroller);
+        FileList.UpdateLayout();
+        ExtendChecks(IndexAt(y));
+    }
+
+    private ScrollViewer? FileScroller
+    {
+        get
+        {
+            DependencyObject? part = FileList;
+            while (part != null && part is not ScrollViewer) part = VisualTreeHelper.GetChildrenCount(part) > 0 ? VisualTreeHelper.GetChild(part, 0) : null;
+            return part as ScrollViewer;
+        }
+    }
+
+    /// <summary>Goes to the next or previous file, and selects everything from where Shift was pressed.</summary>
+    private async Task CheckStepAsync(int step)
+    {
+        var index = _folder.IndexOf(_path);
+        if (index < 0)
+        {
+            await StepAsync(step);
+            return;
+        }
+
+        var from = _path;
+        var range = _checkRange ??= new CheckRange(_folder.Items, index, true);
+        ExtendChecks(index);
+        var going = StepAsync(step);
+        // The new file is known before its picture is loaded, unless there are changes to save first
+        var known = _path != from;
+        if (known) Select();
+        await going;
+        if (!known && _path != from) Select();
+
+        void Select()
+        {
+            if (_folder.IndexOf(_path) is not (>= 0 and var now)) return;
+            if (range == _checkRange) ExtendChecks(now);
+            else if (_folder.Items[now].IsImage) _folder.Items[now].IsChecked = true; // a question came between and ended the range
+        }
+    }
+
+    private void OnKeyReleased(object sender, KeyEventArgs e)
+    {
+        // The next Shift starts a new range. The mouse keeps its own until the button is released.
+        if (e.Key is Key.LeftShift or Key.RightShift && !_checkScroll.IsEnabled) _checkRange = null;
+    }
+
     private bool _settingChecks;
 
     private void OnFileChecked()
@@ -412,6 +543,7 @@ public partial class MainWindow
     /// <summary>Selects every picture of the folder, or none if they all were already.</summary>
     private void CheckAll()
     {
+        _checkRange = null;
         var images = Images;
         var check = !images.All(i => i.IsChecked);
         _settingChecks = true;
@@ -421,6 +553,7 @@ public partial class MainWindow
 
     private void CheckCurrent()
     {
+        _checkRange = null;
         var item = _folder.Items[_folder.IndexOf(_path)];
         item.IsChecked = !item.IsChecked;
     }
